@@ -24,10 +24,12 @@
 
 /* O‘lcham: telefonda 16px, planshetda 17px, kompyuterda 18px — hamma rem birliklar shunga qarab kattalashadi */
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
-@media (min-width: 768px) { html { font-size: 17px; } }
-@media (min-width: 1280px) { html { font-size: 18px; } }
+@media (min-width: 1280px) { html { font-size: 17px; } }
+@media (min-width: 1536px) { html { font-size: 18px; } }
 @media (min-width: 1920px) { html { font-size: 20px; } }
 html, body, #root { min-height: 100dvh; }
+body { overflow-x: hidden; }
+img, svg, video { max-width: 100%; }
 
 body {
   @apply font-sans text-ink antialiased;
@@ -91,8 +93,8 @@ header label.card input:focus, header label.card input:focus-visible { outline: 
 header label.card:hover, header label.card:focus-within { translate: none; box-shadow: var(--shadow-card); }
 
 /* ---- Statistika kartalari ---- */
-.size-16.place-items-center { transition: rotate .35s var(--ease), scale .35s var(--ease); }
-.card:hover > .relative .size-16, .card:hover .size-16.place-items-center { rotate: -6deg; scale: 1.06; }
+[class*="size-16"].place-items-center { transition: rotate .35s var(--ease), scale .35s var(--ease); }
+.card:hover [class*="size-16"].place-items-center { rotate: -6deg; scale: 1.06; }
 
 /* ---- Tugmalar ---- */
 .btn-primary { position: relative; overflow: hidden; transition: transform .2s var(--ease), filter .2s, box-shadow .25s; }
