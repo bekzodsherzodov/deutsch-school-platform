@@ -5027,6 +5027,9 @@ const DOW=[
 
 /* ---------- lookups ---------- */
 const sub=id=>S.d.subjects.find(x=>x.id===id);
+/* Ochiq soat va Ped yuklama — faqat dars jadvalida ko‘rinadi; baho, davomat va reyting hisobiga kirmaydi */
+const NONACAD_SUBS=['ochiq soat','ped yuklama'];
+const isAcad=id=>{const x=sub(id);return !!x&&!NONACAD_SUBS.includes(String(x.name||'').trim().toLowerCase())};
 const tea=id=>S.d.teachers.find(x=>x.id===id);
 const grp=id=>S.d.groups.find(x=>x.id===id);
 const stu=id=>S.d.students.find(x=>x.id===id);
@@ -5037,7 +5040,7 @@ const subName=id=>
     :(sub(id)?.name||'—');
 const subOptions=(sel)=>
   (S.d.subjects.length?'':`<option value="${GEN_SUBJECT}" ${sel===GEN_SUBJECT?'selected':''}>Umumiy (aralash)</option>`)+
-  S.d.subjects.map(s=>`
+  S.d.subjects.filter(s=>isAcad(s.id)).map(s=>`
     <option value="${s.id}" ${s.id===sel?'selected':''}>
       ${esc(s.name)}
     </option>
@@ -5045,7 +5048,7 @@ const subOptions=(sel)=>
 const fullName=s=>`${s.first} ${s.last}`.trim();
 const studentsOf=gid=>S.d.students.filter(s=>s.groupId===gid);
 const ttOf=(gid,day,pid)=>(S.d.timetable||[]).find(x=>x.groupId===gid&&x.day===day&&x.periodId===pid);
-const ttLessonsOf=gid=>(S.d.timetable||[]).filter(x=>x.groupId===gid&&x.subjectId);
+const ttLessonsOf=gid=>(S.d.timetable||[]).filter(x=>x.groupId===gid&&x.subjectId&&isAcad(x.subjectId));
 
 /* ================= ROLLAR (administrator / o‘qituvchi) ================= */
 const isTeacher=()=>S.role==='teacher';
@@ -5054,7 +5057,7 @@ const curTeacher=()=>isTeacher()?tea(S.teacherId):null;
 /* o‘qituvchining darslari — dars jadvalidan olinadi (admin bilan bog‘langan) */
 function teacherLessons(tid){
   return (S.d.timetable||[]).filter(x=>
-    x.teacherId===tid&&x.subjectId&&x.groupId&&grp(x.groupId)&&sub(x.subjectId)
+    x.teacherId===tid&&x.subjectId&&x.groupId&&grp(x.groupId)&&sub(x.subjectId)&&isAcad(x.subjectId)
   );
 }
 function teacherGroupIds(tid){
@@ -5102,15 +5105,16 @@ const groupAllows=(g,sid)=>!g||!Array.isArray(g.subjectIds)||!g.subjectIds.lengt
 /* sinfga biriktirilgan fanlar (biriktirilmagan eski sinflarda — hammasi) */
 function groupSubjectList(gid){
   const g=grp(gid);
-  if(!g||!Array.isArray(g.subjectIds)||!g.subjectIds.length)return S.d.subjects;
-  return S.d.subjects.filter(x=>g.subjectIds.includes(x.id));
+  if(!g||!Array.isArray(g.subjectIds)||!g.subjectIds.length)return S.d.subjects.filter(x=>isAcad(x.id));
+  return S.d.subjects.filter(x=>g.subjectIds.includes(x.id)&&isAcad(x.id));
 }
 function allowedSubIds(gid){
   if(isTeacher())return [...teacherSubjectIds(S.teacherId,gid)];
   return groupSubjectList(gid).map(x=>x.id);
 }
 function ttSubjectChoices(g,e){
-  const list=g?groupSubjectList(g.id).slice():S.d.subjects.slice();
+  const list=g?groupSubjectList(g.id).slice():S.d.subjects.filter(x=>isAcad(x.id));
+  S.d.subjects.forEach(x=>{if(!isAcad(x.id)&&NONACAD_SUBS.includes(String(x.name||'').trim().toLowerCase())&&!list.some(y=>y.id===x.id))list.push(x)});
   if(e&&e.subjectId&&!list.some(x=>x.id===e.subjectId)){const o=sub(e.subjectId);if(o)list.push(o)}
   return list;
 }
@@ -9227,7 +9231,7 @@ function baseSubs(g){
   // Sinfning fanlari faqat shu sinf dars jadvalidan olinadi (o‘qituvchi filtrisiz)
   const out=[];
   if(!g)return out;
-  (S.d.timetable||[]).filter(x=>x.groupId===g.id&&x.subjectId&&sub(x.subjectId)&&groupAllows(g,x.subjectId)).forEach(x=>{
+  (S.d.timetable||[]).filter(x=>x.groupId===g.id&&x.subjectId&&sub(x.subjectId)&&isAcad(x.subjectId)&&groupAllows(g,x.subjectId)).forEach(x=>{
     const c=canonSub(sub(x.subjectId).name);
     if(!out.includes(c))out.push(c);
   });
@@ -9237,7 +9241,7 @@ const SUB_SHORT={'Matem':'Mat','Algebra':'Alg','Ingliz tili':'Ing','Fizika':'Fiz
 const subShort=k=>SUB_SHORT[k]||String(k).slice(0,3);
 function ttLessonsFor(g){
   return (S.d.timetable||[]).filter(x=>
-    x.groupId===g.id&&x.subjectId&&sub(x.subjectId)&&(!isTeacher()||x.teacherId===S.teacherId));
+    x.groupId===g.id&&x.subjectId&&sub(x.subjectId)&&isAcad(x.subjectId)&&(!isTeacher()||x.teacherId===S.teacherId));
 }
 function ttOrder(list){
   const po=(S.d.periods||[]).map(p=>p.id);
