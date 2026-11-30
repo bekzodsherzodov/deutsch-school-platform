@@ -77,13 +77,13 @@ export default function Shell({ items, unread = 0 }: { items: NavItem[]; unread?
 
   return (
     <NavCtx.Provider value={go}>
-      <div className="min-h-dvh md:pl-72 lg:pl-80">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 lg:w-80 border-r border-white/70 bg-gradient-to-b from-brand-100/80 to-white/60 p-5 backdrop-blur-xl md:block">
+      <div className="min-h-dvh lg:pl-72 xl:pl-80">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 xl:w-80 border-r border-white/70 bg-gradient-to-b from-brand-100/80 to-white/60 p-5 backdrop-blur-xl lg:block">
           <Sidebar items={items} active={active} onPick={go} />
         </aside>
 
         {drawer && (
-          <div className="fixed inset-0 z-40 md:hidden">
+          <div className="fixed inset-0 z-40 lg:hidden">
             <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
             <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-gradient-to-b from-brand-100 to-white p-5 shadow-2xl">
               <Sidebar items={items} active={active} onPick={go} />
@@ -91,15 +91,15 @@ export default function Shell({ items, unread = 0 }: { items: NavItem[]; unread?
           </div>
         )}
 
-        <div className="mx-auto max-w-[1680px] px-4 pb-8 pt-4 md:px-8 lg:px-10">
-          <header className="mb-6 flex items-center gap-3">
-            <button onClick={() => setDrawer(true)} className="card grid size-12 shrink-0 place-items-center md:hidden" aria-label="Menyu">
+        <div className="mx-auto max-w-[1680px] px-4 pb-8 pt-4 md:px-6 xl:px-10">
+          <header className="mb-6 flex min-w-0 items-center gap-3">
+            <button onClick={() => setDrawer(true)} className="card grid size-12 shrink-0 place-items-center lg:hidden" aria-label="Menyu">
               <Icon name="menu" className="size-6" />
             </button>
-            <label className="card relative hidden max-w-xl flex-1 items-center rounded-full px-5 py-3.5 sm:flex">
+            <label className="card relative hidden min-w-0 max-w-xl flex-1 items-center rounded-full px-5 py-3.5 sm:flex">
               <Icon name="search" className="size-5 text-brand-600" />
               <input placeholder="Qidiruv…" className="ml-3 w-full bg-transparent text-base outline-none placeholder:text-ink-soft" />
-              <kbd className="rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-semibold text-ink-soft">⌘ K</kbd>
+              <kbd className="hidden shrink-0 rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-semibold text-ink-soft xl:inline">⌘ K</kbd>
             </label>
             <div className="flex-1 sm:hidden" />
             <div className="ml-auto flex items-center gap-3">
@@ -126,7 +126,7 @@ export default function Shell({ items, unread = 0 }: { items: NavItem[]; unread?
               </div>
             </div>
           </header>
-          <main className="min-w-0">{current?.element}</main>
+          <main className="min-w-0 overflow-x-clip">{current?.element}</main>
         </div>
       </div>
     </NavCtx.Provider>
