@@ -57,7 +57,7 @@ export default function StaffDashboard() {
     <div className="relative isolate">
       <PageHeader title="Boshqaruv paneli" subtitle={`Xush kelibsiz, ${name}!`} />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4">
         <StatCard icon="users" tone="blue" label="O‘quvchilar" value={myStudents.length} hint={`${myGroups.length} ta sinf`} />
         <StatCard icon="chart" tone="violet" label={isAdmin ? 'O‘qituvchilar' : 'Fanlar'}
           value={isAdmin ? (d.teachers ?? []).length : new Set(myTT.map((t) => t.subjectId)).size}
@@ -65,7 +65,7 @@ export default function StaffDashboard() {
         <StatCard icon="calendar" tone="mint" label="Darslar" value={myTT.length} hint={`Bugun: ${todayLessons.length} ta`} hintIcon="clock" />
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+      <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
         <Card title="Reyting – top o‘quvchilar" icon="calendar" aside={<button onClick={key('Natijalar')} className="inline-flex items-center gap-1">Barchasi <Icon name="arrowRight" className="size-4" /></button>}>
           {top.length === 0 ? (
             <EmptyState art={<TrophyArt />} title="Hali natija yo‘q" text="Haftalik natijalar kiritilgach reyting shu yerda chiqadi."
@@ -95,7 +95,7 @@ export default function StaffDashboard() {
           </Card>
 
           <Card title="Tezkor amallar" icon="grid">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
               {isAdmin ? (<>
                 <QuickAction icon="userPlus" label="O‘quvchi" onClick={key('O‘quvchilar')} />
                 <QuickAction icon="sliders" label="Sinf" onClick={key('Sinflar')} />
@@ -128,7 +128,7 @@ export default function StaffDashboard() {
         </Card>
       )}
       <img src="/building.webp" alt="" aria-hidden="true" draggable={false}
-        className="pointer-events-none absolute -top-6 right-0 -z-10 hidden w-[44%] min-w-[420px] max-w-[720px] select-none md:block" />
+        className="pointer-events-none absolute -top-6 right-0 -z-10 hidden w-[44%] min-w-[420px] max-w-[720px] select-none lg:block" />
     </div>
   )
 }
