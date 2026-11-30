@@ -405,8 +405,11 @@ function canonSub(n) {
   return FIXED_SUBS.find(f => l.startsWith(f.toLowerCase())) || String(n || '');
 }
 
+const NONACAD = ['ochiq soat', 'ped yuklama'];
 function teacherLessons(data, tid) {
-  return (data.timetable || []).filter(x => x && x.teacherId === tid && x.subjectId && x.groupId);
+  // Ochiq soat va Ped yuklama baho/davomat huquqini bermaydi
+  const skip = new Set((data.subjects || []).filter(s => s && NONACAD.includes(String(s.name || '').trim().toLowerCase())).map(s => s.id));
+  return (data.timetable || []).filter(x => x && x.teacherId === tid && x.subjectId && x.groupId && !skip.has(x.subjectId));
 }
 function teacherMayWrite(data, tid, p, op) {
   if (!TEACHER_KEYS.has(p[0])) return false;
