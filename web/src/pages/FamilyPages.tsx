@@ -108,7 +108,7 @@ function FamilyHomeBody({ me, go }: { me: Me; go: (k: string) => void }) {
   </>)
 }
 
-function Table({ head, children }: { head: string[]; children: ReactNode }) {
+function Table({ head, children, compact = false }: { head: string[]; children: ReactNode; compact?: boolean }) {
   // Telefonda jadval o‘rniga "yorliq: qiymat" ko‘rinishidagi kartalar chiqadi — gorizontal surish kerak emas.
   const rows = Children.toArray(children).map((row) => {
     if (!isValidElement<{ children?: ReactNode }>(row)) return row
@@ -117,6 +117,21 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
       isValidElement(cell) ? cloneElement(cell as ReactElement<Record<string, unknown>>, { 'data-label': head[i++] }) : cell)
     return cloneElement(row, undefined, cells)
   })
+  if (compact) {
+    // Sana | Fan | Baho/Holat — telefonda ham haqiqiy jadval, oxirgi ustun o‘ng tomonda va kattaroq
+    return (
+      <div className="-mx-1 sm:mx-0">
+        <table className="w-full text-left text-[13px] sm:text-[15px]">
+          <thead><tr className="text-xs text-ink-soft sm:text-sm">{head.map((h, k) => <th key={h} className={'px-2 pb-2 font-semibold sm:px-3 ' + (k === head.length - 1 ? 'text-right' : '')}>{h}</th>)}</tr></thead>
+          <tbody className={[
+            '[&>tr]:border-t [&>tr]:border-brand-100/70 [&_td]:px-2 [&_td]:py-2.5 sm:[&_td]:px-3 sm:[&_td]:py-3',
+            '[&_td:last-child]:text-right [&_td:last-child_span]:!px-3.5 [&_td:last-child_span]:!py-1.5 [&_td:last-child_span]:!text-sm',
+            '[&_td:first-child]:whitespace-nowrap',
+          ].join(' ')}>{rows}</tbody>
+        </table>
+      </div>
+    )
+  }
   return (
     <div className="thin-scroll sm:overflow-x-auto">
       <table className="w-full text-left text-[15px] sm:min-w-[420px] max-sm:block">
@@ -138,7 +153,7 @@ export function Grades() {
     <Shellless title="Baholar" subtitle="Fanlar bo‘yicha olingan baholar" loading={loading}>
       <Card>
         {!me || me.grades.length === 0 ? <EmptyState icon="star" title="Hali baho yo‘q" text="O‘qituvchi baho qo‘ygach shu yerda ko‘rinadi." /> : (
-          <Table head={['Sana', 'Fan', 'Baho']}>
+          <Table compact head={['Sana', 'Fan', 'Baho']}>
             {me.grades.map((g, i) => (
               <tr key={i}><td className="text-ink-soft">{fmtDate(g.date)}</td><td className="font-semibold">{me.labels[g.subject] ?? g.subject}</td><td><Pill tone={gradeTone(g.grade)}>{g.grade}</Pill></td></tr>
             ))}
@@ -154,14 +169,14 @@ export function Attendance() {
   const cnt = (c: string) => me?.attendance.filter((a) => a.code === c).length ?? 0
   return (
     <Shellless title="Davomat" subtitle="Darslarga qatnashish tarixi" loading={loading}>
-      <div className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         {(['ok', 's', 'dq', 'k'] as const).map((c) => (
-          <div key={c} className="card p-5"><div className="text-sm font-semibold text-ink-soft">{ATT[c].label}</div><div className="mt-1 text-4xl font-extrabold">{cnt(c)}</div></div>
+          <div key={c} className="card p-4 sm:p-5"><div className="text-xs font-semibold text-ink-soft sm:text-sm">{ATT[c].label}</div><div className="mt-0.5 text-3xl font-extrabold sm:text-4xl">{cnt(c)}</div></div>
         ))}
       </div>
       <Card>
         {!me || me.attendance.length === 0 ? <EmptyState icon="check" title="Davomat yozuvlari yo‘q" /> : (
-          <Table head={['Sana', 'Fan', 'Holat']}>
+          <Table compact head={['Sana', 'Fan', 'Holat']}>
             {me.attendance.map((a, i) => (
               <tr key={i}><td className="text-ink-soft">{fmtDate(a.date)}</td><td className="font-semibold">{a.subject ? me.labels[a.subject] ?? a.subject : '—'}</td>
                 <td>{ATT[a.code] ? <Pill tone={ATT[a.code].tone}>{ATT[a.code].label}</Pill> : '—'}</td></tr>
