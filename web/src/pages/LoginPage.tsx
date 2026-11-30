@@ -30,7 +30,7 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-32 -left-24 size-96 rounded-full bg-violet-brand/15 blur-3xl" />
 
       <form onSubmit={onSubmit} noValidate className="card relative w-full max-w-md p-8 md:p-10">
-        <img src="/logo.png" alt="Deutsch School" className="mx-auto mb-4 size-20 object-contain" />
+        <img src="/logo.png" alt="Deutsch School" className="mx-auto mb-5 size-20 rounded-[1.4rem] object-cover shadow-lg shadow-brand-600/30 ring-1 ring-white/70" />
         <h1 className="text-center text-3xl font-extrabold text-ink">Deutsch School</h1>
         <p className="mb-7 mt-2 text-center text-[15px] font-medium text-ink-soft">Kirish uchun login va parolni kiriting</p>
 
