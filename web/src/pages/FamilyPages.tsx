@@ -59,14 +59,14 @@ function FamilyHomeBody({ me, go }: { me: Me; go: (k: string) => void }) {
     .sort((a, b) => (a.p?.n ?? 0) - (b.p?.n ?? 0))
 
   return (<>
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4">
       <StatCard icon="star" tone="blue" label="O‘rtacha baho" value={avg ? avg.toFixed(1) : '0'} hint={`${me.grades.length} ta baho`} />
       <StatCard icon="check" tone="mint" label="Davomat" value={`${attPct}%`} hint={`${came} / ${me.attendance.length} dars`} />
       <StatCard icon="wallet" tone={me.debt > 0 ? 'rose' : 'violet'} label="To‘lov qarzi" value={me.debt > 0 ? som(me.debt).replace(' so‘m', '') : '0'}
         hint={me.debt > 0 ? 'so‘m qarz bor' : 'Qarz yo‘q'} hintIcon="clock" />
     </div>
 
-    <div className="mt-5 grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+    <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
       <Card title="Bugungi darslar" icon="calendar" aside={<button onClick={() => go('Dars jadvali')} className="inline-flex items-center gap-1">Jadval <Icon name="arrowRight" className="size-4" /></button>}>
         {lessons.length === 0
           ? <EmptyState icon="calendar" title="Bugun dars yo‘q" text="Haftalik jadvalni “Dars jadvali” bo‘limida ko‘rishingiz mumkin." />
@@ -96,7 +96,7 @@ function FamilyHomeBody({ me, go }: { me: Me; go: (k: string) => void }) {
               </ul>}
         </Card>
         <Card title="Tezkor amallar" icon="grid">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
             <QuickAction icon="star" label="Baholar" onClick={() => go('Baholar')} />
             <QuickAction icon="check" label="Davomat" onClick={() => go('Davomat')} />
             <QuickAction icon="trend" label="Natijalar" onClick={() => go('Natijalar')} />
