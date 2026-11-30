@@ -50,13 +50,13 @@ export function StatCard({ icon, tone, label, value, hint, hintIcon = 'arrowUp' 
   const id = `g-${tone}`
   return (
     <div className="card relative overflow-hidden p-5">
-      <div className="relative z-10 flex items-center gap-4">
-        <div className={`grid size-16 shrink-0 place-items-center rounded-2xl ${t.box}`}>
+      <div className="relative z-10 flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className={`grid size-14 shrink-0 place-items-center rounded-2xl sm:size-16 ${t.box}`}>
           <Icon name={icon} className="size-8" stroke={1.7} />
         </div>
         <div className="min-w-0">
-          <div className="text-[15px] font-semibold text-ink">{label}</div>
-          <div className="text-4xl font-extrabold leading-tight text-ink">{value}</div>
+          <div className="truncate text-[15px] font-semibold text-ink">{label}</div>
+          <div className="truncate text-3xl font-extrabold leading-tight text-ink sm:text-4xl">{value}</div>
           {hint && (
             <div className={`mt-0.5 flex items-center gap-1.5 text-sm font-medium ${t.text}`}>
               <Icon name={hintIcon} className="size-4" stroke={2.2} />
