@@ -4090,6 +4090,17 @@ const num = v => {
   return Number.isFinite(n) ? n : 0;
 };
 
+const fmtMoney = v => String(v ?? '').replace(/\D/g,'').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(!t||!t.matches||!t.matches('input[data-money]'))return;
+  const before=t.value.slice(0,t.selectionStart||0).replace(/\D/g,'').length;
+  t.value=fmtMoney(t.value);
+  let pos=0,seen=0;
+  while(pos<t.value.length&&seen<before){if(/\d/.test(t.value[pos]))seen++;pos++;}
+  try{t.setSelectionRange(pos,pos);}catch(_){}
+});
+
 const MONTHS = [
   'Yanvar',
   'Fevral',
@@ -6688,6 +6699,14 @@ function delGroupNoteModal(gid){
 }
 
 
+function ttTeacherOptions(sid,selId){
+  const all=(S.d.teachers||[]);
+  const list=(!sid||sid===GEN_SUBJECT)?all:all.filter(t=>(t.subjectIds||[]).includes(sid));
+  let h='<option value="">Tayinlanmagan</option>';
+  if(sid&&sid!==GEN_SUBJECT&&!list.length)h+='<option value="" disabled>Bu fan uchun o‘qituvchi biriktirilmagan</option>';
+  return h+list.map(t=>`<option value="${t.id}" ${selId===t.id?'selected':''}>${esc(t.name)}</option>`).join('');
+}
+
 function ttCellForm(groupId,day,periodId){
 
   const d=S.d;
@@ -6733,14 +6752,7 @@ function ttCellForm(groupId,day,periodId){
               <div class="f full">
                 <label for="tc-t">O‘qituvchi</label>
                 <select id="tc-t" name="teacherId">
-                  <option value="">Tayinlanmagan</option>
-                  ${
-                    d.teachers.map(t=>`
-                      <option value="${t.id}" ${e?.teacherId===t.id?'selected':''}>
-                        ${esc(t.name)}
-                      </option>
-                    `).join('')
-                  }
+                  ${ttTeacherOptions(e?.subjectId||'',e?.teacherId)}
                 </select>
               </div>
 
@@ -6765,6 +6777,11 @@ function ttCellForm(groupId,day,periodId){
   f.dataset.gid=groupId;
   f.dataset.day=day;
   f.dataset.pid=periodId;
+
+  const selS=$('#tc-s'),selT=$('#tc-t');
+  if(selS&&selT)selS.addEventListener('change',()=>{
+    selT.innerHTML=ttTeacherOptions(selS.value,'');
+  });
 
 }
 
@@ -7351,10 +7368,11 @@ function studentForm(s){
           <input
             id="stf-fee"
             name="fee"
-            type="number"
-            min="0"
+            type="text"
+            data-money="1"
+            autocomplete="off"
             inputmode="numeric"
-            value="${x.fee||''}"
+            value="${x.fee?fmtMoney(x.fee):''}"
             placeholder="0"
           >
 
