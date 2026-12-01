@@ -82,23 +82,23 @@ function Bubbles({ msgs, showNames, canDelete, onDelete, onAvatar }: {
         return (
           <div key={m.id}>
             {sep && <div className="my-2 text-center"><span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-ink-soft">{day}</span></div>}
-            <div className={`group mb-1.5 flex items-end gap-2 ${m.me ? 'justify-end' : ''}`}>
+            <div className={`group mb-1 flex items-end gap-1.5 ${m.me ? 'justify-end' : ''}`}>
               {!m.me && showNames && (m.uid && onAvatar
-                ? <button type="button" onClick={() => onAvatar(m)} aria-label={`${m.name ?? ''} profilini ochish`} className="shrink-0 rounded-full transition active:scale-95 hover:ring-2 hover:ring-brand-500/40"><Avatar name={m.name ?? '?'} id={m.uid} size="size-9" text="text-xs" /></button>
-                : <Avatar name={m.name ?? '?'} id={m.uid ?? m.name ?? '?'} size="size-9" text="text-xs" />)}
-              <div className={`max-w-[82%] rounded-2xl px-3 py-1.5 shadow-card ${m.me ? 'rounded-br-md bg-gradient-to-b from-brand-500 to-brand-700 text-white' : 'rounded-bl-md bg-white text-ink'}`}>
+                ? <button type="button" onClick={() => onAvatar(m)} aria-label={`${m.name ?? ''} profilini ochish`} className="shrink-0 rounded-full transition active:scale-95 hover:ring-2 hover:ring-brand-500/40"><Avatar name={m.name ?? '?'} id={m.uid} size="size-8" text="text-[11px]" /></button>
+                : <Avatar name={m.name ?? '?'} id={m.uid ?? m.name ?? '?'} size="size-8" text="text-[11px]" />)}
+              <div className={`max-w-[80%] rounded-2xl px-2.5 py-1 shadow-card ${m.me ? 'rounded-br-md bg-gradient-to-b from-brand-500 to-brand-700 text-white' : 'rounded-bl-md bg-white text-ink'}`}>
                 {!m.me && showNames && m.name && (
-                  <div className={`text-xs font-bold ${ROLE_TONE[m.role ?? ''] ?? 'text-brand-600'}`}>
+                  <div className={`text-[11px] font-bold ${ROLE_TONE[m.role ?? ''] ?? 'text-brand-600'}`}>
                     {m.name}{m.role === 'admin' && <span className="ml-1.5 font-semibold text-ink-soft">admin</span>}
                   </div>
                 )}
                 {m.x
-                  ? <div className={`text-sm italic ${m.me ? 'text-white/80' : 'text-ink-soft'}`}>Xabar o‘chirildi</div>
-                  : <div className="whitespace-pre-wrap break-words text-[15px]">{m.text}</div>}
-                <div className={`mt-0.5 flex items-center justify-end gap-2 text-[11px] ${m.me ? 'text-white/75' : 'text-ink-soft'}`}>
+                  ? <div className={`text-xs italic ${m.me ? 'text-white/80' : 'text-ink-soft'}`}>Xabar o‘chirildi</div>
+                  : <div className="whitespace-pre-wrap break-words text-[13px] leading-snug">{m.text}</div>}
+                <div className={`flex items-center justify-end gap-1.5 text-[10px] leading-tight ${m.me ? 'text-white/75' : 'text-ink-soft'}`}>
                   {!m.x && canDelete(m) && (
                     <button onClick={() => onDelete(m)} aria-label="O‘chirish" className="opacity-60 transition hover:opacity-100">
-                      <Icon name="trash" className="size-3.5" />
+                      <Icon name="trash" className="size-3" />
                     </button>
                   )}
                   {hhmm(m.ts)}
