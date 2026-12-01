@@ -84,11 +84,11 @@ function Bubbles({ msgs, showNames, canDelete, onDelete, onAvatar }: {
             {sep && <div className="my-2 text-center"><span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-ink-soft">{day}</span></div>}
             <div className={`group mb-1 flex items-end gap-1.5 ${m.me ? 'justify-end' : ''}`}>
               {!m.me && showNames && (m.uid && onAvatar
-                ? <button type="button" onClick={() => onAvatar(m)} aria-label={`${m.name ?? ''} profilini ochish`} className="shrink-0 rounded-full transition active:scale-95 hover:ring-2 hover:ring-brand-500/40"><Avatar name={m.name ?? '?'} id={m.uid} size="size-8" text="text-[11px]" /></button>
-                : <Avatar name={m.name ?? '?'} id={m.uid ?? m.name ?? '?'} size="size-8" text="text-[11px]" />)}
+                ? <button type="button" onClick={() => onAvatar(m)} aria-label={`${m.name ?? ''} profilini ochish`} className="shrink-0 rounded-full transition active:scale-95 hover:ring-2 hover:ring-brand-500/40"><Avatar name={m.name ?? '?'} id={m.uid} size="size-7" text="text-[10px]" /></button>
+                : <Avatar name={m.name ?? '?'} id={m.uid ?? m.name ?? '?'} size="size-7" text="text-[10px]" />)}
               <div className={`max-w-[80%] rounded-2xl px-2.5 py-1 shadow-card ${m.me ? 'rounded-br-md bg-gradient-to-b from-brand-500 to-brand-700 text-white' : 'rounded-bl-md bg-white text-ink'}`}>
                 {!m.me && showNames && m.name && (
-                  <div className={`text-[11px] font-bold ${ROLE_TONE[m.role ?? ''] ?? 'text-brand-600'}`}>
+                  <div className={`text-[10px] font-bold leading-tight ${ROLE_TONE[m.role ?? ''] ?? 'text-brand-600'}`}>
                     {m.name}{m.role === 'admin' && <span className="ml-1.5 font-semibold text-ink-soft">admin</span>}
                   </div>
                 )}
