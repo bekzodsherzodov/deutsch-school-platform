@@ -1361,6 +1361,12 @@ const server = http.createServer(async (req, res) => {
   try {
     securityHeaders(req, res);
     const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+    // Ishlab chiqarishda http:// → https:// ga yo'naltirish (Google saytni https deb saqlashi uchun)
+    if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http' &&
+        (req.method === 'GET' || req.method === 'HEAD') && url.pathname !== '/api/health' && req.headers.host) {
+      res.writeHead(301, { Location: 'https://' + req.headers.host + req.url });
+      return res.end();
+    }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405);
