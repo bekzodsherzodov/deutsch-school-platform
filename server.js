@@ -709,7 +709,7 @@ async function gchatApi(req, res, url, route, sess) {
   if (sess.role !== 'admin' && sess.role !== 'parent') return fail(res, 403, 'Bu bo‘lim faqat administrator va ota-onalar uchun');
   const acc = accOf(sess);
   const admin = sess.role === 'admin';
-  const view = m => ({ id: m.id, seq: m.seq, ver: m.ver, role: m.role, name: m.name, text: m.x ? '' : m.text, ts: m.ts, x: !!m.x, me: m.uid === acc });
+  const view = m => ({ id: m.id, seq: m.seq, ver: m.ver, role: m.role, name: m.name, text: m.x ? '' : m.text, ts: m.ts, x: !!m.x, me: m.uid === acc, uid: (admin || m.role === 'admin') ? m.uid : undefined }); // ota-ona boshqa ota-onaning id sini ko‘rmaydi
   const unread = () => GCHAT.msgs.filter(m => !m.x && m.uid !== acc && m.seq > (GCHAT.reads[acc] || 0)).length;
   const save = () => store.set('gchat', GCHAT);
 
