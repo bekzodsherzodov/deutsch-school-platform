@@ -10,7 +10,7 @@ interface Member {
   id: string; name: string; role: RoleKey; sub: string; me: boolean; canDM: boolean; unread: number
   last: { text: string; ts: number; mine: boolean } | null
 }
-interface Msg { id: string; ts: number; text: string; x: boolean; me: boolean; name?: string; role?: string; ver: number }
+interface Msg { id: string; ts: number; text: string; x: boolean; me: boolean; name?: string; role?: string; uid?: string; ver: number }
 
 const ROLE_LABEL: Record<RoleKey, string> = { admin: 'Administrator', teacher: 'O‘qituvchi', parent: 'Ota-ona' }
 const ROLE_TONE: Record<string, string> = { admin: 'text-brand-600', teacher: 'text-violet-brand', parent: 'text-mint-brand' }
@@ -66,8 +66,8 @@ function useThread(path: string, query: string, norm: (m: any) => Msg) {
   return { msgs, meta, reload: load }
 }
 
-function Bubbles({ msgs, showNames, canDelete, onDelete }: {
-  msgs: Msg[]; showNames: boolean; canDelete: (m: Msg) => boolean; onDelete: (m: Msg) => void
+function Bubbles({ msgs, showNames, canDelete, onDelete, onAvatar }: {
+  msgs: Msg[]; showNames: boolean; canDelete: (m: Msg) => boolean; onDelete: (m: Msg) => void; onAvatar?: (m: Msg) => void
 }) {
   const end = useRef<HTMLDivElement>(null)
   const count = msgs.length
@@ -75,16 +75,18 @@ function Bubbles({ msgs, showNames, canDelete, onDelete }: {
   if (!msgs.length) return <div className="grid flex-1 place-items-center p-6 text-center font-medium text-ink-soft">Hali xabar yo‘q. Birinchi bo‘lib yozing.</div>
   let prevDay = ''
   return (
-    <div className="thin-scroll flex-1 overflow-y-auto px-4 py-4">
+    <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3">
       {msgs.map((m) => {
         const day = dayLabel(m.ts)
         const sep = day !== prevDay; prevDay = day
         return (
           <div key={m.id}>
-            {sep && <div className="my-3 text-center"><span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-ink-soft">{day}</span></div>}
-            <div className={`group mb-2 flex items-end gap-2 ${m.me ? 'justify-end' : ''}`}>
-              {!m.me && showNames && <Avatar name={m.name ?? '?'} id={m.name ?? '?'} size="size-8" text="text-xs" />}
-              <div className={`max-w-[78%] rounded-2xl px-3.5 py-2 shadow-card ${m.me ? 'rounded-br-md bg-gradient-to-b from-brand-500 to-brand-700 text-white' : 'rounded-bl-md bg-white text-ink'}`}>
+            {sep && <div className="my-2 text-center"><span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-ink-soft">{day}</span></div>}
+            <div className={`group mb-1.5 flex items-end gap-2 ${m.me ? 'justify-end' : ''}`}>
+              {!m.me && showNames && (m.uid && onAvatar
+                ? <button type="button" onClick={() => onAvatar(m)} aria-label={`${m.name ?? ''} profilini ochish`} className="shrink-0 rounded-full transition active:scale-95 hover:ring-2 hover:ring-brand-500/40"><Avatar name={m.name ?? '?'} id={m.uid} size="size-9" text="text-xs" /></button>
+                : <Avatar name={m.name ?? '?'} id={m.uid ?? m.name ?? '?'} size="size-9" text="text-xs" />)}
+              <div className={`max-w-[82%] rounded-2xl px-3 py-1.5 shadow-card ${m.me ? 'rounded-br-md bg-gradient-to-b from-brand-500 to-brand-700 text-white' : 'rounded-bl-md bg-white text-ink'}`}>
                 {!m.me && showNames && m.name && (
                   <div className={`text-xs font-bold ${ROLE_TONE[m.role ?? ''] ?? 'text-brand-600'}`}>
                     {m.name}{m.role === 'admin' && <span className="ml-1.5 font-semibold text-ink-soft">admin</span>}
@@ -131,6 +133,28 @@ function Composer({ onSend, disabled, note }: { onSend: (t: string) => Promise<v
         <button type="submit" disabled={busy || !text.trim()} aria-label="Yuborish" className="btn-primary !size-12 shrink-0 !p-0"><Icon name="send" className="size-5" /></button>
       </div>
     </form>
+  )
+}
+
+/* ---------------- profil oynasi: avatar bosilganda ---------------- */
+
+function ProfileSheet({ person, onChat, onClose }: { person: Member; onChat: () => void; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="Profil">
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="relative w-full max-w-sm rounded-t-3xl bg-white p-6 pb-8 text-center shadow-2xl sm:rounded-3xl">
+        <button onClick={onClose} aria-label="Yopish" className="absolute right-3 top-3 grid size-9 place-items-center rounded-full hover:bg-brand-50"><Icon name="close" className="size-5" /></button>
+        <div className="flex justify-center"><Avatar name={person.name} id={person.id} size="size-24" text="text-3xl" /></div>
+        <h3 className="mt-3 text-xl font-extrabold leading-tight">{person.name}</h3>
+        <div className={`mt-1 text-sm font-semibold ${ROLE_TONE[person.role]}`}>{ROLE_LABEL[person.role]}</div>
+        {person.sub && <div className="mt-2 inline-block rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-ink-soft">Sinf: {person.sub}</div>}
+        {person.me
+          ? <div className="mt-5 text-sm font-semibold text-ink-soft">Bu siz</div>
+          : person.canDM
+            ? <button onClick={onChat} className="btn-primary mt-5 w-full !py-3.5"><Icon name="chat" className="size-5" />Chat</button>
+            : <div className="mt-5 text-sm font-semibold text-ink-soft">Bu foydalanuvchiga shaxsiy yozib bo‘lmaydi</div>}
+      </div>
+    </div>
   )
 }
 
@@ -201,18 +225,19 @@ export default function ChatRoom({ room }: { room: Room }) {
   const [peer, setPeer] = useState<Member | null>(null)
   const [panel, setPanel] = useState(false) // telefonda ishtirokchilar oynasi
   const [members, setMembers] = useState<Member[]>([])
+  const [profile, setProfile] = useState<Member | null>(null) // avatar bosilganda profil
 
   const title = room === 'staff' ? 'O‘qituvchilar chati' : 'Ota-onalar chati'
   const loadMembers = useCallback(async () => {
     try { setMembers((await api.get<{ members: Member[] }>(`/api/dm/members?room=${room}`)).members) } catch { /* keyingi urinish */ }
   }, [room])
   useEffect(() => { loadMembers(); const t = setInterval(loadMembers, 8000); return () => clearInterval(t) }, [loadMembers])
-  useEffect(() => { setPeer(null) }, [room])
+  useEffect(() => { setPeer(null); setProfile(null) }, [room])
 
   // guruh xabarlari
   const groupPath = room === 'staff' ? '/api/chat' : '/api/pchat'
   const group = useThread(groupPath, peer ? 'peek=1' : '', (m) => ({
-    id: m.id, ts: m.ts, text: m.text ?? '', x: !!m.x, ver: m.ver ?? 0, name: m.name, role: m.role,
+    id: m.id, ts: m.ts, text: m.text ?? '', x: !!m.x, ver: m.ver ?? 0, name: m.name, role: m.role, uid: m.uid,
     me: room === 'staff' ? m.uid === myId : !!m.me,
   }))
   // shaxsiy xabarlar
@@ -232,17 +257,23 @@ export default function ChatRoom({ room }: { room: Room }) {
     await current.reload()
   }
   async function toggleLock() { await api.post('/api/pchat/lock', { locked: !locked }); await group.reload() }
-  const open = (m: Member) => { setPeer(m); setPanel(false) }
+  const open = (m: Member) => { setPeer(m); setPanel(false); setProfile(null) }
+  const totalUnread = members.reduce((s, m) => s + m.unread, 0)
+  function openProfile(m: Msg) {
+    if (!m.uid) return
+    const known = members.find((x) => x.id === m.uid)
+    setProfile(known ?? { id: m.uid, name: m.name ?? '?', role: (m.role as RoleKey) ?? 'parent', sub: '', me: false, canDM: false, unread: 0, last: null })
+  }
 
   const peerFresh = peer ? members.find((m) => m.id === peer.id) ?? peer : null
   const panelTitle = room === 'parents' && !isAdmin ? 'Administrator' : 'Ishtirokchilar'
   const sub = room === 'parents' && !isAdmin ? 'Ota-onalar va administrator' : `${members.length} ishtirokchi`
 
   return (
-    <div className="grid h-[calc(100dvh-130px)] min-h-[480px] gap-5 lg:grid-cols-[1fr_340px]">
+    <div className="grid h-[calc(100dvh-5.5rem)] min-h-[420px] gap-5 lg:h-[calc(100dvh-130px)] lg:min-h-[480px] lg:grid-cols-[1fr_340px]">
       <section className="card flex min-h-0 flex-col overflow-hidden !p-0">
         {/* sarlavha */}
-        <header className="flex items-center gap-3 border-b border-brand-100/70 px-4 py-3">
+        <header className="flex items-center gap-2.5 border-b border-brand-100/70 px-3 py-2">
           {peerFresh ? (<>
             <button onClick={() => setPeer(null)} aria-label="Guruhga qaytish" className="grid size-10 place-items-center rounded-full hover:bg-brand-50"><Icon name="back" className="size-5" /></button>
             <Avatar name={peerFresh.name} id={peerFresh.id} size="size-11" />
@@ -253,22 +284,27 @@ export default function ChatRoom({ room }: { room: Room }) {
             <span className="hidden rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-ink-soft sm:inline">Shaxsiy yozishma</span>
           </>) : (<>
             <button onClick={() => setPanel(true)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Ishtirokchilarni ochish">
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-violet-brand text-white"><Icon name="users" className="size-6" /></span>
-              <span className="min-w-0 leading-tight"><b className="block truncate text-lg">{title}</b><span className="text-sm font-medium text-ink-soft">{sub}</span></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-violet-brand text-white"><Icon name="users" className="size-5" /></span>
+              <span className="min-w-0 leading-tight"><b className="block truncate text-base">{title}</b><span className="text-sm font-medium text-ink-soft">{sub}</span></span>
             </button>
             {room === 'parents' && isAdmin && (
               <button onClick={toggleLock} className="btn-soft !px-3.5" title={locked ? 'Yozishni yoqish' : 'Yozishni to‘xtatish'}>
                 <Icon name="lock" className="size-4" /><span className="hidden sm:inline">{locked ? 'Yozishni yoqish' : 'Yozishni to‘xtatish'}</span>
               </button>
             )}
-            <button onClick={() => setPanel(true)} className="btn-soft lg:hidden !px-3.5" aria-label="Ishtirokchilar"><Icon name="users" className="size-4" />{members.length}</button>
+            <button onClick={() => setPanel(true)} className="btn-soft relative lg:hidden !size-11 !p-0" aria-label={room === 'parents' && isAdmin ? 'Ota-onalar ro‘yxati' : 'Ishtirokchilar'}>
+              <Icon name="user" className="size-6" />
+              {totalUnread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-rose-brand px-1 text-[11px] font-bold text-white ring-2 ring-white">{totalUnread}</span>}
+            </button>
           </>)}
         </header>
 
         <Bubbles msgs={current.msgs} showNames={!peer}
-          canDelete={(m) => (peer ? m.me : isAdmin)} onDelete={del} />
+          canDelete={(m) => (peer ? m.me : isAdmin)} onDelete={del} onAvatar={openProfile} />
         <Composer onSend={send} disabled={!peer && locked && !isAdmin} note="Administrator yozishni vaqtincha to‘xtatgan. Siz o‘qiy olasiz." />
       </section>
+
+      {profile && <ProfileSheet person={members.find((x) => x.id === profile.id) ?? profile} onChat={() => open(profile)} onClose={() => setProfile(null)} />}
 
       {/* ishtirokchilar: katta ekranda doim ko‘rinadi, telefonda oyna */}
       <aside className="card hidden min-h-0 !p-0 lg:block">
