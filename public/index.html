@@ -3642,21 +3642,23 @@ button,[role="button"],a,select,summary,label.chk,.nav-i{touch-action:manipulati
 .nwp-t{flex:1;min-width:0;font:700 18px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nwp-c{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 .nwp-w{max-width:720px;margin:0 auto}
-.nwd-g{position:relative;border-radius:22px;overflow:hidden;background:#0B1536;box-shadow:0 10px 30px rgba(20,40,120,.18)}
-.nwd-sl{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.nwd-sl::-webkit-scrollbar{display:none}
-.nwd-s{flex:none;width:100%;scroll-snap-align:center;aspect-ratio:3/2;max-height:60vh;display:grid;place-items:center;background:#0B1536}
-.nwd-s img,.nwd-s video{display:block;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
-.nwd-s video{cursor:auto}
-.nwd-cnt{position:absolute;top:12px;right:12px;padding:4px 11px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font:600 12px var(--body);pointer-events:none}
-.nwd-dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:6px;pointer-events:none}
-.nwd-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.5);transition:width .2s,background .2s}
-.nwd-dots i.on{width:20px;border-radius:99px;background:#fff}
-.nwd-b{background:#fff;border:1px solid #E3E8F5;border-radius:22px;padding:18px;margin-top:14px;box-shadow:0 6px 20px rgba(30,60,160,.06)}
-.nwd-g+.nwd-b{margin-top:14px}
+.nwd-a{background:#fff;border:1px solid #E3E8F5;border-radius:22px;overflow:hidden;box-shadow:0 6px 20px rgba(30,60,160,.08)}
+.nwd-g{position:relative;background:#EEF2FC}
+.nwd-s{display:block;background:#EEF2FC}
+.nwd-s img,.nwd-s video{display:block;width:100%;height:auto;max-height:75vh;object-fit:cover;cursor:zoom-in}
+.nwd-s video{background:#000;object-fit:contain;cursor:auto}
+.nwd-b{padding:18px 18px 22px}
 .nwd-b time{display:inline-block;padding:4px 12px;border-radius:99px;background:#E6EEFF;color:#1F4AD9;font:600 12.5px var(--body)}
-.nwd-b h1{margin:12px 0 10px;font:700 22px/1.25 var(--display);letter-spacing:-.02em;word-break:break-word}
-.nwd-t{white-space:pre-wrap;line-height:1.65;font-size:15.5px;word-break:break-word;color:var(--ink)}
+.nwd-b h1{margin:14px 0 14px;font:800 25px/1.2 var(--display);letter-spacing:-.02em;word-break:break-word}
+.nwd-t{white-space:pre-wrap;line-height:1.7;font-size:16.5px;word-break:break-word;color:var(--ink)}
+.nwd-t p{margin:0 0 14px}
+.nwd-t p:last-child{margin-bottom:0}
+.nwd-t ul{margin:0 0 14px;padding:0;list-style:none}
+.nwd-t li{position:relative;padding-left:20px;margin-bottom:8px}
+.nwd-t li:before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.nwd-more{display:grid;gap:10px;margin-top:20px}
+.nwd-more .nwd-s{border-radius:16px;overflow:hidden}
+.nwd-more .nwd-s img,.nwd-more .nwd-s video{max-height:60vh}
 .nw-zoom{position:fixed;inset:0;z-index:200;background:rgba(5,10,30,.92);display:grid;place-items:center;padding:16px;cursor:zoom-out}
 .nw-zoom img{max-width:100%;max-height:100%;border-radius:10px;object-fit:contain}
 .nw-zoom button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:16px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.15);color:#fff;border:0}
@@ -13888,13 +13890,24 @@ function nwCard(it,admin,seen){
   </article>`;
 }
 
-function nwDetail(it){
-  const slides=it.media.map(m=>`<div class="nwd-s">${m.kind==='image'
+function nwMedia(m){
+  return `<div class="nwd-s">${m.kind==='image'
     ?`<img src="${m.url}" alt="" data-zoom="${m.url}">`
-    :`<video src="${m.url}#t=0.1" controls playsinline preload="metadata"></video>`}</div>`).join('');
-  const many=it.media.length>1;
-  return `${it.media.length?`<div class="nwd-g"><div class="nwd-sl" id="nwdSl">${slides}</div>${many?`<span class="nwd-cnt" id="nwdCnt">1 / ${it.media.length}</span><div class="nwd-dots" id="nwdDots">${it.media.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}</div>`:''}
-    <div class="nwd-b"><div class="nwd-tm"><time>${nwDate(it.ts)}</time>${it.pinned?`<span class="nw-pin">${ic('pin')}Muhim</span>`:''}</div><h1>${esc(it.title||'Yangilik')}</h1>${it.text?`<div class="nwd-t">${esc(it.text)}</div>`:''}${it.edited?`<small class="nwd-ed">Tahrirlandi · ${nwDate(it.edited)}</small>`:''}${NWP.admin?`<div class="nwd-adm"><button type="button" class="btn" data-pin="${it.id}">${ic('pin')}${it.pinned?'Qadashni olib tashlash':'Qadash'}</button><button type="button" class="btn" data-edit="${it.id}">${ic('edit')}Tahrirlash</button></div>`:''}</div>`;
+    :`<video src="${m.url}#t=0.1" controls playsinline preload="metadata"></video>`}</div>`;
+}
+/* Matn: bo'sh qator = yangi abzats, "-" / "•" bilan boshlangan qatorlar = ro'yxat */
+function nwBody(t){
+  const isB=l=>/^\s*[-•–—*]\s+/.test(l);
+  return String(t).replace(/\r\n?/g,'\n').trim().split(/\n{2,}/).filter(Boolean).map(b=>{
+    const ls=b.split('\n');
+    if(ls.every(isB))return '<ul>'+ls.map(l=>'<li>'+esc(l.replace(/^\s*[-•–—*]\s+/,''))+'</li>').join('')+'</ul>';
+    return '<p>'+esc(b).replace(/\n/g,'<br>')+'</p>';
+  }).join('');
+}
+function nwDetail(it){
+  const hero=it.media[0],rest=it.media.slice(1);
+  return `<article class="nwd-a">${hero?`<div class="nwd-g">${nwMedia(hero)}</div>`:''}
+    <div class="nwd-b"><div class="nwd-tm"><time>${nwDate(it.ts)}</time>${it.pinned?`<span class="nw-pin">${ic('pin')}Muhim</span>`:''}</div><h1>${esc(it.title||'Yangilik')}</h1>${it.text?`<div class="nwd-t">${nwBody(it.text)}</div>`:''}${rest.length?`<div class="nwd-more">${rest.map(nwMedia).join('')}</div>`:''}${it.edited?`<small class="nwd-ed">Tahrirlandi · ${nwDate(it.edited)}</small>`:''}${NWP.admin?`<div class="nwd-adm"><button type="button" class="btn" data-pin="${it.id}">${ic('pin')}${it.pinned?'Qadashni olib tashlash':'Qadash'}</button><button type="button" class="btn" data-edit="${it.id}">${ic('edit')}Tahrirlash</button></div>`:''}</div></article>`;
 }
 
 /* Yangiliklar: alohida sahifa (ro'yxat -> yangilik sahifasi). Orqaga tugmasi / telefon "orqaga"i ishlaydi */
