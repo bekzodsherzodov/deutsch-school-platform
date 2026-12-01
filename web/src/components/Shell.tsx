@@ -91,7 +91,7 @@ export default function Shell({ items, unread = 0 }: { items: NavItem[]; unread?
           </div>
         )}
 
-        <div className="mx-auto max-w-[1680px] px-3 pb-3 pt-3 md:px-6 md:pb-8 md:pt-4 xl:px-10">
+        <div className="mx-auto max-w-[1680px] px-3 pb-3 pt-1 md:px-6 md:pb-8 md:pt-2 xl:px-10">
           <header className="mb-3 flex min-w-0 md:mb-6 items-center gap-3">
             <button onClick={() => setDrawer(true)} className="card grid size-12 shrink-0 place-items-center lg:hidden" aria-label="Menyu">
               <Icon name="menu" className="size-6" />
