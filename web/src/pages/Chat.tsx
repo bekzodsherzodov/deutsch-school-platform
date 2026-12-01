@@ -42,8 +42,8 @@ function useThread(path: string, query: string, norm: (m: any) => Msg) {
   const [meta, setMeta] = useState<any>({})
   const last = useRef(0)
   const normRef = useRef(norm); normRef.current = norm
-  const load = useCallback(async () => {
-    if (!path) return
+  const load = useCallback(async (): Promise<number> => {
+    if (!path) return 0
     try {
       const r = await api.get<any>(`${path}?${query}${query ? '&' : ''}since=${last.current}`)
       last.current = r.last ?? last.current
@@ -55,13 +55,23 @@ function useThread(path: string, query: string, norm: (m: any) => Msg) {
           return [...m.values()].sort((a, b) => a.ts - b.ts)
         })
       }
-    } catch { /* tarmoq xatosi: keyingi urinishda */ }
+      return r.msgs?.length ?? 0
+    } catch { return 0 /* tarmoq xatosi: keyingi urinishda */ }
   }, [path, query])
+  // Server yuklanmasin (1000 kishi): ekran yopiq bo‘lsa so‘ramaydi, yangi xabar bo‘lmasa sekinlashadi
   useEffect(() => {
     setMsgs([]); last.current = 0
-    load()
-    const t = setInterval(load, 4000)
-    return () => clearInterval(t)
+    let stop = false, timer: ReturnType<typeof setTimeout>, quietSince = Date.now()
+    const tick = async () => {
+      if (stop) return
+      if (!document.hidden && (await load()) > 0) quietSince = Date.now()
+      const quiet = Date.now() - quietSince
+      timer = setTimeout(tick, document.hidden ? 20000 : quiet > 120000 ? 12000 : quiet > 30000 ? 7000 : 4000)
+    }
+    const wake = () => { if (!document.hidden) { quietSince = Date.now(); clearTimeout(timer); tick() } }
+    document.addEventListener('visibilitychange', wake)
+    tick()
+    return () => { stop = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake) }
   }, [load])
   return { msgs, meta, reload: load }
 }
@@ -165,11 +175,14 @@ function MembersPanel({ members, onOpen, onClose, showClose, title }: {
 }) {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<'all' | 'dm'>('all')
+  const [limit, setLimit] = useState(100) // 1000 ta ota-ona bo‘lsa ro‘yxat sekinlashmasin
   const totalUnread = members.reduce((s, m) => s + m.unread, 0)
   const list = useMemo(() => {
     const k = q.trim().toLowerCase()
     let l = members.filter((m) => !k || m.name.toLowerCase().includes(k) || m.sub.toLowerCase().includes(k))
     if (tab === 'dm') l = l.filter((m) => m.last).sort((a, b) => (b.last?.ts ?? 0) - (a.last?.ts ?? 0))
+    // “Hammasi”: avval o‘qilmaganlar, keyin yaqinda yozishganlar (1000 ta ichidan tez topish uchun)
+    else l = [...l].sort((a, b) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0) || (b.last?.ts ?? 0) - (a.last?.ts ?? 0))
     return l
   }, [members, q, tab])
 
@@ -182,7 +195,7 @@ function MembersPanel({ members, onOpen, onClose, showClose, title }: {
       <div className="px-4">
         <label className="flex items-center gap-2 rounded-full bg-brand-50 px-4 py-2.5">
           <Icon name="search" className="size-5 text-brand-600" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism bo‘yicha qidirish" className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink-soft" />
+          <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(100) }} placeholder="Ism bo‘yicha qidirish" className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink-soft" />
         </label>
         <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-brand-50 p-1 text-sm font-bold">
           {([['all', 'Hammasi'], ['dm', 'Yozishmalar']] as const).map(([k, l]) => (
@@ -194,7 +207,7 @@ function MembersPanel({ members, onOpen, onClose, showClose, title }: {
       </div>
       <ul className="thin-scroll mt-2 flex-1 overflow-y-auto px-2 pb-3">
         {list.length === 0 && <li className="px-4 py-8 text-center text-sm font-medium text-ink-soft">{tab === 'dm' ? 'Hali shaxsiy yozishma yo‘q' : 'Hech kim topilmadi'}</li>}
-        {list.map((m) => (
+        {list.slice(0, limit).map((m) => (
           <li key={m.id}>
             <button onClick={() => m.canDM && onOpen(m)} disabled={!m.canDM}
               className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition enabled:hover:bg-brand-50 disabled:cursor-default">
@@ -211,6 +224,7 @@ function MembersPanel({ members, onOpen, onClose, showClose, title }: {
             </button>
           </li>
         ))}
+        {list.length > limit && <li className="p-2"><button onClick={() => setLimit((n) => n + 100)} className="btn-soft w-full">Yana ko‘rsatish ({list.length - limit})</button></li>}
       </ul>
     </div>
   )
@@ -231,7 +245,13 @@ export default function ChatRoom({ room }: { room: Room }) {
   const loadMembers = useCallback(async () => {
     try { setMembers((await api.get<{ members: Member[] }>(`/api/dm/members?room=${room}`)).members) } catch { /* keyingi urinish */ }
   }, [room])
-  useEffect(() => { loadMembers(); const t = setInterval(loadMembers, 8000); return () => clearInterval(t) }, [loadMembers])
+  useEffect(() => {
+    loadMembers()
+    const t = setInterval(() => { if (!document.hidden) loadMembers() }, 20000)
+    const wake = () => { if (!document.hidden) loadMembers() }
+    document.addEventListener('visibilitychange', wake)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', wake) }
+  }, [loadMembers])
   useEffect(() => { setPeer(null); setProfile(null) }, [room])
 
   // guruh xabarlari
@@ -252,7 +272,7 @@ export default function ChatRoom({ room }: { room: Room }) {
     await current.reload(); loadMembers()
   }
   async function del(m: Msg) {
-    if (peer) await api.post('/api/dm/delete', { id: m.id })
+    if (peer) await api.post('/api/dm/delete', { id: m.id, peer: peer.id })
     else await api.post(room === 'staff' ? '/api/chat/delete' : '/api/pchat/delete', { id: m.id })
     await current.reload()
   }
