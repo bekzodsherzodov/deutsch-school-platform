@@ -50,10 +50,6 @@ function Sidebar({ items, active, onPick }: { items: NavItem[]; active?: string;
     <div className="flex h-full flex-col">
       <Logo />
       <div className="thin-scroll -mr-2 flex-1 overflow-y-auto pr-2"><NavList items={items} active={active} onPick={onPick} /></div>
-      <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/70 p-3">
-        <div className="grid size-11 place-items-center rounded-xl bg-brand-100 text-brand-600"><Icon name="check" className="size-6" /></div>
-        <div className="text-sm leading-tight"><b className="block text-ink">Deutsch School</b><span className="text-ink-soft">v1.0</span></div>
-      </div>
     </div>
   )
 }
