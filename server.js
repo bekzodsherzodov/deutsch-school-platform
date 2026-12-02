@@ -1080,16 +1080,44 @@ async function api(req, res, url) {
     });
   }
 
+  /* ---- parolni almashtirish: administrator, o'qituvchi, o'quvchi va ota-ona o'zi uchun ---- */
   if (route === 'POST /api/auth/password') {
-    if (sess.role !== 'admin') return fail(res, 403, 'Faqat administrator');
     const b = await readBody(req);
-    if (!(await verifyPassword(String(b.old || ''), ADMIN.hash))) return fail(res, 400, 'Joriy parol noto‘g‘ri');
+    const old = String(b.old || '');
     const nw = String(b.new || '');
+    const key = clientIp(req) + '|pw|' + sess.id;
+    if (tooMany(key)) return fail(res, 429, 'Juda ko‘p urinish. 15 daqiqadan keyin qayta urinib ko‘ring');
+    if (sess.role === 'admin') {
+      if (!(await verifyPassword(old, ADMIN.hash))) {
+        addAttempt(key);
+        return fail(res, 400, 'Joriy parol noto‘g‘ri');
+      }
+      if (nw.length < 4) return fail(res, 400, 'Yangi parol kamida 4 belgidan iborat bo‘lsin');
+      ADMIN.hash = await hashPassword(nw);
+      ADMIN.ver++;
+      await persistAdmin();
+      setSessionCookie(req, res, 'admin', ADMIN.ver, true);
+      return send(res, 200, { ok: true });
+    }
+    const cur = CREDS[sess.id];
+    if (!cur) return fail(res, 401, 'Kirish talab qilinadi');
+    if (!(await verifyPassword(old, cur.hash))) {
+      addAttempt(key);
+      return fail(res, 400, 'Joriy parol noto‘g‘ri');
+    }
     if (nw.length < 4) return fail(res, 400, 'Yangi parol kamida 4 belgidan iborat bo‘lsin');
-    ADMIN.hash = await hashPassword(nw);
-    ADMIN.ver++;
-    await persistAdmin();
-    setSessionCookie(req, res, 'admin', ADMIN.ver, true);
+    if (nw.length > 200) return fail(res, 400, 'Parol juda uzun');
+    if (nw === old) return fail(res, 400, 'Yangi parol joriy paroldan farq qilsin');
+    // o'quvchi va ota-ona bir xil login ishlatadi — parollari bir xil bo'lib qolmasin (kirishda adashadi)
+    const pairId = cur.role === 'parent' ? sess.id.slice(2) : cur.role === 'student' ? 'p:' + sess.id : '';
+    const mate = pairId ? CREDS[pairId] : null;
+    if (mate && mate.login.toLowerCase() === cur.login.toLowerCase() && (await verifyPassword(nw, mate.hash))) {
+      return fail(res, 400, 'Bu parolni tanlab bo‘lmaydi. Boshqa parol kiriting');
+    }
+    cur.hash = await hashPassword(nw);
+    cur.ver = (cur.ver || 0) + 1;
+    await persistCreds();
+    setSessionCookie(req, res, sess.id, cur.ver, true);
     return send(res, 200, { ok: true });
   }
 
@@ -1106,7 +1134,6 @@ async function api(req, res, url) {
       v.news = { unread: newsUnread(sess.id) };
       return send(res, 200, v);
     }
-    if (route === 'POST /api/auth/password') return fail(res, 403, 'Faqat administrator');
     return fail(res, 403, 'Bu bo‘limga ruxsat yo‘q');
   }
 
@@ -1124,7 +1151,6 @@ async function api(req, res, url) {
       };
       return send(res, 200, v);
     }
-    if (route === 'POST /api/auth/password') return fail(res, 403, 'Faqat administrator');
     return fail(res, 403, 'Bu bo‘limga ruxsat yo‘q');
   }
 
