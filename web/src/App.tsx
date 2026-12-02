@@ -4,6 +4,7 @@ import { api } from './lib/api'
 import ChatRoom from './pages/Chat'
 import LoginPage from './pages/LoginPage'
 import News from './pages/News'
+import Settings from './pages/Settings'
 import LegacyFrame from './components/LegacyFrame'
 import StaffDashboard from './pages/StaffDashboard'
 import { Attendance, FamilyHome, Grades, Payments, Results, Schedule } from './pages/FamilyPages'
@@ -31,16 +32,19 @@ const NAV: Record<Role, Def[]> = {
     ['Boshqaruv paneli', 'home', GEN], ['Chat', 'chat', GEN],
     ['Sinflarim', 'sliders', EDU], ['Davomat', 'check', EDU], ['Dars jadvali', 'calendar', EDU],
     ['Haftalik natijalar', 'clipboard', RES], ['Baho', 'star', RES], ['Reyting', 'trophy', RES],
+    ['Sozlamalar', 'user', SYS],
   ],
   student: [
     ['Boshqaruv paneli', 'home', GEN], ['Yangiliklar', 'bell', GEN],
     ['Dars jadvali', 'calendar', EDU], ['Baholar', 'star', EDU], ['Davomat', 'check', EDU],
     ['Natijalar', 'trend', RES], ['To‘lovlar', 'wallet', RES],
+    ['Sozlamalar', 'user', SYS],
   ],
   parent: [
     ['Boshqaruv paneli', 'home', GEN], ['Chat', 'chat', GEN], ['Yangiliklar', 'bell', GEN],
     ['Dars jadvali', 'calendar', EDU], ['Baholar', 'star', EDU], ['Davomat', 'check', EDU],
     ['Natijalar', 'trend', RES], ['To‘lovlar', 'wallet', RES],
+    ['Sozlamalar', 'user', SYS],
   ],
 }
 
@@ -62,6 +66,7 @@ function page(role: Role, label: string) {
     if (label === 'To‘lovlar') return <Payments />
     if (label === 'Natijalar') return <Results />
   }
+  if (label === 'Sozlamalar' && role !== 'admin') return <Settings />
   if (label === 'Yangiliklar' && (role === 'student' || role === 'parent')) return <News />
   const key = LEGACY[label]
   return key ? <LegacyFrame page={key} title={label} /> : null
