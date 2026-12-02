@@ -13502,6 +13502,16 @@ html.embed .mainc{padding-top:0!important;width:100%}
 html.embed,html.embed body,html.embed .app,html.embed .mainc{background:transparent!important}
 html.embed .mainc>main,html.embed #view{padding-top:6px}
 html.embed .view{max-width:none!important;margin:0!important;padding-left:0!important;padding-right:0!important}
+/* Telefonda o‘ngga chiqib ketmasin (iPhone Safari) */
+html.embed{-webkit-text-size-adjust:100%;text-size-adjust:100%;max-width:100%}
+html.embed,html.embed body{overflow-x:hidden}
+html.embed .app,html.embed .mainc,html.embed #view,html.embed .view,html.embed .stack,html.embed .panel,html.embed .panel-b,html.embed .panel-h{min-width:0;max-width:100%}
+html.embed .panel-h{flex-wrap:wrap;gap:8px}
+html.embed .fg{grid-template-columns:minmax(0,1fr)}
+@media(min-width:701px){html.embed .fg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+html.embed .f input,html.embed .f select,html.embed .f textarea{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+html.embed .btn{max-width:100%}
+html.embed .view{padding-bottom:20px!important}
 </style>
 
 <script>
