@@ -14,6 +14,8 @@ export default function LegacyFrame({ page, title }: { page: string; title: stri
   const [loading, setLoading] = useState(true)
   const [slow, setSlow] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number | null>(null)
 
   const apply = useCallback(() => {
     try {
@@ -55,6 +57,25 @@ export default function LegacyFrame({ page, title }: { page: string; title: stri
 
   useEffect(() => () => window.clearTimeout(fallback.current), [])
 
+  // Balandlik: ekranning qolgan qismini to‘liq egallasin (pastda oq bo‘sh joy qolmasin)
+  useEffect(() => {
+    const fit = () => {
+      const el = box.current
+      if (!el) return
+      const vh = window.visualViewport?.height ?? window.innerHeight
+      const top = el.getBoundingClientRect().top + window.scrollY
+      const bottomGap = window.innerWidth >= 768 ? 32 : 12
+      setHeight(Math.max(420, Math.round(vh - top - bottomGap)))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    window.visualViewport?.addEventListener('resize', fit)
+    return () => {
+      window.removeEventListener('resize', fit)
+      window.visualViewport?.removeEventListener('resize', fit)
+    }
+  }, [])
+
   const reload = () => {
     initial.current = want.current
     ready.current = false
@@ -64,7 +85,7 @@ export default function LegacyFrame({ page, title }: { page: string; title: stri
   }
 
   return (
-    <div className="relative min-h-[520px] w-full overflow-hidden rounded-3xl">
+    <div ref={box} className="relative w-full min-w-0 overflow-hidden rounded-3xl" style={{ height: height ?? 'calc(100dvh - 5rem)', minHeight: 420 }}>
       {loading && (
         <div className="absolute inset-0 z-10 grid place-items-center rounded-3xl border border-white/80 bg-white/90 p-6 text-center backdrop-blur-sm">
           <div>
@@ -89,8 +110,9 @@ export default function LegacyFrame({ page, title }: { page: string; title: stri
           window.clearTimeout(fallback.current)
           if (!ready.current) fallback.current = window.setTimeout(markReady, 6000)
         }}
-        className="block w-full rounded-3xl border-0 bg-transparent"
-        style={{ height: 'calc(100dvh - 8.5rem)', minHeight: 520 }}
+        className="block rounded-3xl border-0 bg-transparent"
+        // width:1px + min-width:100% — iPhone Safari iframe'ni ichidagi kontent kengligiga cho‘zib yubormasligi uchun
+        style={{ width: 1, minWidth: '100%', height: '100%' }}
       />
     </div>
   )
