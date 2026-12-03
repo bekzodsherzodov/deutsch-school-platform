@@ -17,6 +17,7 @@ type Def = [label: string, icon: IconName, group: string]
 const GEN = 'Umumiy'
 const EDU = 'Ta’lim'
 const RES = 'Natijalar'
+const KUR = 'Kurator'
 const FIN = 'Moliya'
 const SYS = 'Tizim'
 
@@ -49,10 +50,13 @@ const NAV: Record<Role, Def[]> = {
 }
 
 /** React menyusidagi nom → eski panel bo‘limi (to‘liq funksional shu yerda ishlaydi) */
+/** faqat kurator o‘qituvchiga menyuning pastida alohida ko‘rinadi */
+const KUR_ITEM: Def = ['Mening sinfim', 'users', KUR]
+
 const LEGACY: Record<string, string> = {
   'Yangiliklar': 'news', 'Fanlar': 'subjects', 'Sinflar': 'groups', 'O‘qituvchilar': 'teachers', 'O‘quvchilar': 'students',
   'Dars jadvali': 'schedule', 'Haftalik natijalar': 'weekly', 'Baho': 'grades', 'Reyting': 'ranking',
-  'To‘lovlar': 'payments', 'Davomat': 'attendance', 'Sozlamalar': 'settings', 'Sinflarim': 'tmy',
+  'To‘lovlar': 'payments', 'Davomat': 'attendance', 'Sozlamalar': 'settings', 'Sinflarim': 'tmy', 'Mening sinfim': 'kur',
 }
 
 function page(role: Role, label: string) {
@@ -77,6 +81,16 @@ export default function App() {
   const [dmUnread, setDm] = useState(0)
   const [gUnread, setG] = useState(0)
   const role = session?.role
+  const sid = session?.id
+  const [isKur, setKur] = useState(false)
+  useEffect(() => {
+    if (role !== 'teacher' || !sid) { setKur(false); return }
+    let off = false
+    api.get<{ data?: { groups?: { curatorId?: string }[] } }>('/api/data')
+      .then((r) => { if (!off) setKur(!!r.data?.groups?.some((g) => g.curatorId === sid)) })
+      .catch(() => {})
+    return () => { off = true }
+  }, [role, sid])
   useEffect(() => {
     if (role !== 'admin' && role !== 'teacher' && role !== 'parent') return
     const tick = () => {
@@ -90,7 +104,8 @@ export default function App() {
   if (loading) return <div className="grid min-h-dvh place-items-center font-semibold text-ink-soft">Yuklanmoqda…</div>
   if (!session) return <LoginPage />
 
-  const items: NavItem[] = NAV[session.role].map(([label, icon, group]) => ({
+  const defs: Def[] = session.role === 'teacher' && isKur ? [...NAV.teacher, KUR_ITEM] : NAV[session.role]
+  const items: NavItem[] = defs.map(([label, icon, group]) => ({
     key: label, label, icon, group, element: page(session.role, label),
     badge: label === 'Chat' ? dmUnread + (session.role === 'parent' ? gUnread : 0) : label === 'Ota-onalar chati' ? gUnread : 0,
   }))
