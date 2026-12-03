@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Parollarni yaratish</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f4f6fb;--card:#fff;--tx:#14213d;--mut:#667085;--pri:#2f6bff;--ok:#12805c;--err:#c0262d;--bd:#d9deea}
+  @media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#1a2133;--tx:#eef1f8;--mut:#9aa4b8;--bd:#2c3650}}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .w{max-width:520px;margin:0 auto}
+  h1{font-size:20px;margin:4px 0 12px}
+  .c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+  label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=file]{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px}
+  .chk{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:15px}
+  .chk input{margin-top:4px;width:18px;height:18px}
+  button{width:100%;padding:14px;margin-top:12px;border:0;border-radius:12px;background:var(--pri);color:#fff;font-size:17px;font-weight:600}
+  button.s{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+  button:disabled{opacity:.5}
+  .m{font-size:14px;color:var(--mut)}
+  .ok{color:var(--ok)} .er{color:var(--err)}
+  #log{white-space:pre-wrap;font-size:14px;max-height:220px;overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:left}
+  .bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;width:0;background:var(--pri);transition:width .2s}
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Login va parollarni yaratish</h1>
+
+  <div class="c" id="s1">
+    <div class="m">Administrator sifatida kiring. Sahifa shu saytning o‘zida ishlaydi, parollar hech qayerga yuborilmaydi.</div>
+    <label>Administrator logini</label>
+    <input type="text" id="u" autocomplete="username" autocapitalize="off" autocorrect="off">
+    <label>Administrator paroli</label>
+    <input type="password" id="p" autocomplete="current-password">
+    <div class="chk"><input type="checkbox" id="ow"><label for="ow" style="margin:0;color:inherit;font-size:15px">Login-paroli bor odamlarniki ham almashtirilsin</label></div>
+    <button id="b1">Tayyorlash (hali saqlanmaydi)</button>
+  </div>
+
+  <div class="c" id="s2" hidden>
+    <div id="sum"></div>
+    <div style="overflow:auto;margin-top:8px"><table id="prev"></table></div>
+    <button id="b2">Serverga yuklash</button>
+    <div class="bar"><i id="pb"></i></div>
+  </div>
+
+  <div class="c" id="s3" hidden>
+    <div id="done"></div>
+    <button id="b3" class="s">Parollar ro‘yxatini yuklab olish (CSV)</button>
+    <div class="m" style="margin-top:8px">Ro‘yxat yuklash boshlanganda avtomatik saqlandi. Qayta kerak bo‘lsa shu tugmani bosing. Parollar serverda xeshlanadi, keyin ko‘rib bo‘lmaydi.</div>
+  </div>
+
+  <div class="c" id="lg" hidden><div id="log"></div></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const log = (t, cls) => { $('lg').hidden = false; const d = $('log'); d.insertAdjacentHTML('beforeend', `<div class="${cls||''}">${t.replace(/</g,'&lt;')}</div>`); d.scrollTop = d.scrollHeight; };
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || j.message || ('Xato ' + r.status));
+  return j;
+}
+
+/* ---- login/parol yaratish ---- */
+const norm = s => String(s || '').replace(/\(.*?\)/g, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[’‘ʻʼ`'´]/g, '').replace(/[^a-z0-9]/g, '');
+const rnd = (a, b) => { const x = new Uint32Array(1); crypto.getRandomValues(x); return a + (x[0] % (b - a + 1)); };
+const LET = 'abcdefghjkmnpqrstuvwxyz';
+const weak = p => /^(\d)\1+$/.test(p) || ['12345', '54321', '1234', '4321'].includes(p);
+const pwStudent = () => { let p; do p = String(rnd(10000, 99999)); while (weak(p)); return p; };
+const pwTeacher = () => { let p; do p = String(rnd(1000, 9999)); while (weak(p)); return p; };
+const pwParent = () => String(rnd(1000, 9999)) + LET[rnd(0, LET.length - 1)];
+
+let PLAN = null, DATA = null;
+
+function build(data, overwrite, adminUser) {
+  const used = new Set([String(adminUser).toLowerCase()]);
+  const keep = [];
+  // yangilanmaydigan (mavjud) loginlar band hisoblanadi
+  for (const t of data.teachers) if (t.pwHash === 'set' && !overwrite) used.add(String(t.login || '').toLowerCase());
+  for (const s of data.students) if (!overwrite) { if (s.pwHash === 'set') used.add(String(s.login || '').toLowerCase()); if (s.pSet === 'set') used.add(String(s.pLogin || '').toLowerCase()); }
+  const uniq = (base, extra) => { let c = base, i = 0; while (used.has(c)) { c = i < extra.length ? base + extra[i] : base + (i - extra.length + 2); i++; } used.add(c); return c; };
+  const groups = Object.fromEntries((data.groups || []).map(g => [g.id, g.name]));
+  const T = [], S = [];
+  for (const t of data.teachers) {
+    if (t.pwHash === 'set' && !overwrite) continue;
+    const parts = String(t.name).trim().split(/\s+/);
+    let sur, ini;
+    if (parts.length >= 2 && parts[parts.length - 1].length === 1) { sur = parts.slice(0, -1).join(''); ini = parts[parts.length - 1]; }
+    else if (parts.length >= 2) { sur = parts[parts.length - 1]; ini = parts[0][0]; }
+    else { sur = parts[0]; ini = parts[0][0]; }
+    T.push({ id: t.id, name: t.name, login: uniq(norm(sur) + '.' + norm(ini), []), password: pwTeacher() });
+  }
+  for (const s of data.students) {
+    if (s.pwHash === 'set' && !overwrite) continue;
+    const sur = norm(s.last), first = norm(s.first);
+    S.push({ id: s.id, name: `${s.last} ${String(s.first).replace(/\(.*?\)/g, '').trim()}`, group: groups[s.groupId] || '',
+      login: uniq(sur + first[0], first.slice(1).split('')), password: pwStudent(), parentPassword: pwParent() });
+  }
+  return { T, S };
+}
+
+$('b1').onclick = async () => {
+  const b = $('b1'); b.disabled = true; $('lg').hidden = true; $('log').innerHTML = '';
+  try {
+    await api('POST', '/api/auth/login', { user: $('u').value.trim(), password: $('p').value });
+    DATA = (await api('GET', '/api/data')).data;
+    PLAN = build(DATA, $('ow').checked, $('u').value.trim());
+    const n = PLAN.T.length + PLAN.S.length;
+    $('sum').innerHTML = n ? `<b>${PLAN.T.length}</b> o‘qituvchi, <b>${PLAN.S.length}</b> o‘quvchi va <b>${PLAN.S.length}</b> ota-ona uchun login/parol yaratiladi.` : 'Hammada login-parol bor. Yangi yaratadigan hech narsa yo‘q.';
+    const rows = [...PLAN.T.slice(0, 2).map(x => ['o‘qituvchi', x.name, x.login]), ...PLAN.S.slice(0, 3).map(x => ['o‘quvchi/ota-ona', x.name, x.login])];
+    $('prev').innerHTML = '<tr><th>Kim</th><th>Ism</th><th>Login</th></tr>' + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+    $('s2').hidden = !n; $('b2').disabled = !n;
+    if (!n) log('Yangi yaratadigan hisob yo‘q.', 'ok');
+  } catch (e) { log('XATO: ' + e.message, 'er'); }
+  b.disabled = false;
+};
+
+$('b2').onclick = async () => {
+  saveCsv(); // parollar yo‘qolmasligi uchun yuklashdan oldin ro‘yxatni saqlab olamiz
+  $('b2').disabled = true; $('b1').disabled = true;
+  try {
+    const tl = new Map(PLAN.T.map(c => [c.id, c.login])), sl = new Map(PLAN.S.map(c => [c.id, c.login]));
+    // 1) hujjatdagi login maydonlari
+    await api('POST', '/api/data', { ops: [
+      { p: ['teachers'], v: DATA.teachers.map(t => { const o = { ...t }; delete o.pwHash; if (tl.has(t.id)) o.login = tl.get(t.id); return o; }) },
+      { p: ['students'], v: DATA.students.map(s => { const o = { ...s }; delete o.pwHash; delete o.pLogin; delete o.pSet; if (sl.has(s.id)) o.login = sl.get(s.id); return o; }) }
+    ] });
+    log('Loginlar yozildi');
+    // 2) parollar
+    const total = PLAN.T.length + PLAN.S.length * 2; let n = 0;
+    const tick = () => { n++; $('pb').style.width = Math.round(n / total * 100) + '%'; };
+    for (const c of PLAN.T) { await api('POST', '/api/credentials', { teacherId: c.id, login: c.login, password: c.password }); tick(); }
+    for (const c of PLAN.S) {
+      await api('POST', '/api/credentials', { studentId: c.id, login: c.login, password: c.password }); tick();
+      await api('POST', '/api/credentials', { parentOf: c.id, login: c.login, password: c.parentPassword }); tick();
+    }
+    $('done').innerHTML = `<b class="ok">Tayyor!</b> ${PLAN.T.length} o‘qituvchi, ${PLAN.S.length} o‘quvchi va ${PLAN.S.length} ota-ona hisobi yaratildi.`;
+    $('s3').hidden = false; $('s2').hidden = true;
+  } catch (e) { log('XATO: ' + e.message + ' — sahifani yangilab, qayta urinib ko‘ring (bajarilganlari saqlanadi).', 'er'); $('b2').disabled = false; }
+  $('b1').disabled = false;
+};
+
+function saveCsv() {
+  const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = [['tur', 'sinf', 'ism', 'login', 'parol']];
+  for (const c of PLAN.T) rows.push(['o‘qituvchi', '', c.name, c.login, c.password]);
+  for (const c of PLAN.S) { rows.push(['o‘quvchi', c.group, c.name, c.login, c.password]); rows.push(['ota-ona', c.group, c.name + ' (ota-onasi)', c.login, c.parentPassword]); }
+  const blob = new Blob(['\ufeff' + rows.map(r => r.map(esc).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'parollar.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+$('b3').onclick = saveCsv;
+</script>
+</body>
+</html>
