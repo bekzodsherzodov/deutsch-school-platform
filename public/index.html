@@ -1718,6 +1718,11 @@ td.act{
 
 .chk-list .check{
   flex:none;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  white-space:nowrap;
+  width:auto;
 }
 
 .chk-list .check input{
@@ -7586,6 +7591,12 @@ function viewsWeeklyWeek(g,list){
   const key=g.id+'|'+S.ui.wS+'|'+mon;
   const wk=S.d.weekly[key]||{};
   const spk=isSpeakSubId(S.ui.wS);
+  const spKey=spk?canonSub(sub(S.ui.wS).name):'';
+  const deS=spKey==='Nemis tili';
+  const lbMain=deS?'Haupt':'Main';
+  const lbSpk=deS?'Sprechen':'Speaking';
+  const sat=attWeekDates(mon)[5];
+  const sr=spk?((S.d.satRes||{})[g.id+'|'+spKey+'|'+sat]||{total:0,r:{}}):null;
 
   const vals=
     Object.values(wk)
@@ -7708,6 +7719,19 @@ function viewsWeeklyWeek(g,list){
       </tr>
     `;
 
+  const spRows=!spk?'':(
+    list.length
+    ?list.map(s=>{
+      const c=sr.r[s.id],v=(sr.sp||{})[s.id],pv=satPct(sr,s.id),pc=pv===null?null:Math.round(pv);
+      return `<tr>
+        <td data-label="O‘quvchi">${esc(fullName(s))}</td>
+        <td data-label="${lbMain}"><input class="num" type="number" min="0" max="${sr.total||''}" inputmode="numeric" data-wsat="r" data-sid="${s.id}" value="${c===undefined?'':c}" ${sr.total?'':'disabled'}></td>
+        <td data-label="${lbSpk}"><input class="num" type="number" min="0" max="${sr.spTotal||''}" inputmode="numeric" data-wsat="sp" data-sid="${s.id}" value="${v===undefined?'':v}" ${sr.spTotal?'':'disabled'}></td>
+        <td data-label="Foiz" id="pc-${s.id}">${pc===null?'<span class="pill mute">—</span>':`<span class="pill ${pctColor(pc)}">${pc}%</span>`}</td>
+      </tr>`}).join('')
+    :`<tr><td colspan="4"><div class="empty sm"><h3>Bu sinfda o‘quvchi yo‘q</h3><p>Avval o‘quvchi qo‘shing.</p></div></td></tr>`
+  );
+
   return head(
     'Haftalik natijalar',
     'Umumiy savollar sonini bir marta kiriting, so‘ng har bir o‘quvchining to‘g‘ri javoblarini belgilang — foiz avtomatik hisoblanadi.',byBadge(key))
@@ -7795,7 +7819,7 @@ function viewsWeeklyWeek(g,list){
         style="margin-bottom:0;margin-top:10px"
       >
 
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2)">
+${spk?'':`<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2)">
 
           Umumiy savollar soni:
 
@@ -7806,28 +7830,26 @@ function viewsWeeklyWeek(g,list){
             inputmode="numeric"
             style="width:76px;min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);text-align:center;font-weight:700;color:var(--ink)"
             value="${groupTotal}"
-            ${spk?'disabled':''}
           >
 
-        </label>
+        </label>`}
 
         ${
           spk
-          ?
-          `<span class="pill warn notice">
-            Ingliz va Nemis tili natijalari “Baho” sahifasida (Main + Speaking) kiritiladi
-          </span>`
-          :
-          groupTotal
-          ?
-          ''
-          :
-          `<span class="pill warn notice">
+          ?''
+          :groupTotal
+          ?''
+          :`<span class="pill warn notice">
             Avval umumiy savollar sonini kiriting
           </span>`
         }
 
       </div>
+      ${spk?`<div class="totbar"><label for="wSatTotal">${deS?'Samstag · Haupt — Gesamtzahl der Fragen':'Shanba · Main — umumiy savol soni'}</label>
+        <input id="wSatTotal" type="number" min="0" inputmode="numeric" value="${sr.total||''}" placeholder="20"></div>
+      <div class="totbar"><label for="wSatSpTotal">${deS?'Samstag · Sprechen — Höchstpunktzahl':'Shanba · Speaking — maksimal ball'}</label>
+        <input id="wSatSpTotal" type="number" min="0" inputmode="numeric" value="${sr.spTotal||''}" placeholder="100"></div>
+      <p class="hint" style="margin-top:8px">${deS?'Gesamtprozent = Durchschnitt aus Haupt und Sprechen (z. B. 70 % und 80 % → 75 %).':'Umumiy foiz = Main va Speaking foizlarining o‘rtachasi (masalan, 70% va 80% → 75%).'}</p>`:''}
 
     </div>
 
@@ -7840,13 +7862,13 @@ function viewsWeeklyWeek(g,list){
       <thead>
         <tr>
           <th>O‘quvchi</th>
-          <th>To‘g‘ri javob</th>
+          ${spk?`<th>${lbMain}</th><th>${lbSpk}</th>`:`<th>To‘g‘ri javob</th>`}
           <th>Foiz</th>
         </tr>
       </thead>
 
       <tbody id="weeklyRows">
-        ${rows}
+        ${spk?spRows:rows}
       </tbody>
 
     </table>
@@ -8096,6 +8118,31 @@ views.weekly=()=>{
 };
 
 
+function weeklySatSave(t){
+  if(!canGrade(S.ui.wG,S.ui.wS||GEN_SUBJECT))return;
+  const x=sub(S.ui.wS);if(!x)return;
+  const subKey=canonSub(x.name),mon=weekKeyFromDate(S.ui.wD);
+  const k=S.ui.wG+'|'+subKey+'|'+attWeekDates(mon)[5];
+  S.d.satRes=S.d.satRes||{};
+  const r=S.d.satRes[k]=S.d.satRes[k]||{total:0,r:{}};
+  r.r=r.r||{};
+  const wkKey=S.ui.wG+'|'+S.ui.wS+'|'+mon;
+  if(t.id==='wSatTotal'){r.total=Math.max(0,Number(t.value)||0);syncWeekly(S.ui.wG,subKey,mon,r,null);save();markBy(wkKey);render();return}
+  if(t.id==='wSatSpTotal'){r.spTotal=Math.max(0,Number(t.value)||0);r.sp=r.sp||{};syncWeekly(S.ui.wG,subKey,mon,r,null);save();markBy(wkKey);render();return}
+  const isSp=t.dataset.wsat==='sp',id=t.dataset.sid;
+  if(isSp)r.sp=r.sp||{};
+  const bag=isSp?r.sp:r.r,lim=isSp?r.spTotal:r.total;
+  if(t.value==='')delete bag[id];
+  else bag[id]=Math.min(Math.max(0,Number(t.value)),lim||Infinity);
+  syncWeekly(S.ui.wG,subKey,mon,r,id);
+  save();markBy(wkKey);
+  if(bag[id]!==undefined)t.value=bag[id];
+  const cell=$('#pc-'+id);
+  if(cell){
+    const pv=satPct(r,id),v=pv===null?null:Math.round(pv);
+    cell.innerHTML=v===null?'<span class="pill mute">—</span>':'<span class="pill '+pctColor(v)+'">'+v+'%</span>';
+  }
+}
 function weeklySave(sid,field,value){if(!canGrade(S.ui.wG,S.ui.wS||GEN_SUBJECT))return;if(isSpeakSubId(S.ui.wS)){toast(SPEAK_BLOCK,'err');return}const g=grp(S.ui.wG);
 
   const mon=
@@ -9293,7 +9340,7 @@ function ttSubsOn(g,dayISO){
 const SPEAK_KEYS=['Ingliz tili','Nemis tili'];
 const hasSpeak=k=>SPEAK_KEYS.includes(k);
 const isSpeakSubId=id=>{const x=sub(id);return !!x&&hasSpeak(canonSub(x.name))};
-const SPEAK_BLOCK='Ingliz va Nemis tili natijalari “Baho” sahifasida (Main + Speaking) kiritiladi';
+const SPEAK_BLOCK='Ingliz va Nemis tili natijalari “Haftalik natijalar” yoki “Baho” sahifasida (Main + Speaking) kiritiladi';
 function satPct(sr,sid){
   const p=[];
   const c=sr.r&&sr.r[sid];
@@ -11475,6 +11522,9 @@ document.addEventListener(
     if(t.id==='wTotalInput'){
       weeklySetTotal(t.value);
     }
+    if(t.id==='wSatTotal'||t.id==='wSatSpTotal'||(t.dataset&&t.dataset.wsat)){
+      weeklySatSave(t);
+    }
 
     if(
       t.id==='rankGroupSel'
@@ -13541,7 +13591,7 @@ const deep=(t,dp)=>{
 
 let lang='uz';try{const s=localStorage.getItem('ds_lang');lang=(s==='ru'||s==='de')?s:'uz'}catch(e){}
 const sf=document.querySelector('.side-foot');if(sf&&sf.dataset.orig===undefined)sf.dataset.orig=sf.textContent.trim();
-const memo=new WeakMap(),AT=['placeholder','title','aria-label'];
+const memo=new WeakMap(),AT=['placeholder','title','aria-label','data-label'];
 const find=t=>{const r=deep(t,0);return r===null?null:r.replace(/(\d) so['’‘ʻʼ`]m\b/g,'$1 '+(lang==='ru'?'сум':'UZS'))};
 function txt(n){
   const v=n.nodeValue;if(!v||!v.trim())return;
@@ -13557,7 +13607,7 @@ function attrs(el){
 function walk(root){
   if(root.nodeType===3){txt(root);return}
   if(root.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(root.tagName))return;
-  attrs(root);root.querySelectorAll('[placeholder],[title],[aria-label],[data-uz-title],[data-uz-placeholder],[data-uz-aria-label]').forEach(attrs);
+  attrs(root);root.querySelectorAll('[placeholder],[title],[aria-label],[data-label],[data-uz-title],[data-uz-placeholder],[data-uz-aria-label],[data-uz-data-label]').forEach(attrs);
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.tagName)?2:1});
   let n;while((n=w.nextNode()))txt(n);
 }
@@ -13569,6 +13619,7 @@ function setLang(l){lang='uz';walk(document.body);lang=l;try{localStorage.setIte
 document.addEventListener('click',e=>{const b=e.target.closest('.lang-sw button');if(b){e.stopPropagation();setLang(b.dataset.lang)}},true);
 mark();walk(document.body);
 mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+window.__trPat=(re,r,d)=>{add(re,r,d);PL.ru=PAT.map(([x,f])=>[tol(x),f]);PL.de=PATD.map(([x,f])=>[tol(x),f])};
 window.__trMerge=(l,o)=>{const m=l==='ru'?D:DD;for(const[k,v]of Object.entries(o)){const n=nz(k);if(!m.has(n))m.set(n,v)}Object.assign(l==='ru'?RU2:DE2,o)};
 window.DS_I18N={mark,walk,setLang,find:t=>find(t),get lang(){return lang}};
 })();
@@ -13633,6 +13684,10 @@ html.embed .fg{grid-template-columns:minmax(0,1fr)}
 @media(min-width:701px){html.embed .fg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 html.embed .f input,html.embed .f select,html.embed .f textarea{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
 html.embed .btn{max-width:100%}
+/* Fan(lar) belgilash ro‘yxati: embed qoidasi (width:100%) katakchalarni buzmasin */
+html.embed .f .chk-list{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+html.embed .f .chk-list .check{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap;cursor:pointer}
+html.embed .f .chk-list .check input[type=checkbox]{width:18px;min-width:18px;max-width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:0;padding:0}
 html.embed .view{padding-bottom:20px!important}
 </style>
 
@@ -14359,6 +14414,172 @@ acts['clear-history']=()=>{
   go.onclick=run;
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run()}});
 };
+</script>
+<script>
+/* ===== Qo‘shimcha tarjimalar (RU/DE): qolib ketgan matnlar ===== */
+(()=>{
+const RU={
+"Administrator sizni sinf kuratori etib tayinlagach, sinfingiz shu yerda paydo bo‘ladi.": "Когда администратор назначит вас куратором класса, ваш класс появится здесь.",
+"Avval kirish loginini kiriting": "Сначала введите логин для входа",
+"Avval “O‘qituvchilar” bo‘limida o‘qituvchi uchun login va parol yarating.": "Сначала в разделе «Учителя» создайте логин и пароль для учителя.",
+"Bitta yangilikka 10 tagacha fayl": "До 10 файлов на одну новость",
+"Bu brauzerda oldin saqlangan ma’lumotlar topildi (sinflar, o‘quvchilar, natijalar). Ularni serverga ko‘chiraymi? O‘qituvchilarning parolini keyin qayta o‘rnatishingiz kerak bo‘ladi.": "В этом браузере найдены ранее сохранённые данные (классы, ученики, результаты). Перенести их на сервер? Пароли учителей потом придётся задать заново.",
+"Bu fan uchun o‘qituvchi biriktirilmagan": "Для этого предмета не назначен учитель",
+"Bu formatga ruxsat yo‘q": "Этот формат не разрешён",
+"E‘lon qilingan yangilik ota-onalar va o‘quvchilar panelidagi qo‘ng‘iroqchada ko‘rinadi": "Опубликованная новость отображается у родителей и учеников в колокольчике",
+"E‘lon qilish": "Опубликовать",
+"Hamma ota-onalar va administrator": "Все родители и администратор",
+"Ingliz va Nemis tili natijalari “Haftalik natijalar” yoki “Baho” sahifasida (Main + Speaking) kiritiladi": "Результаты по английскому и немецкому вводятся на странице «Недельные результаты» или «Оценка» (основной + устный)",
+"Kurator (sinf rahbari)": "Куратор (классный руководитель)",
+"Login o‘quvchi va ota-ona uchun BIR XIL. O‘quvchi shu login va o‘z paroli bilan kirib, natijalari, baholari, davomati, dars jadvali va to‘lovlarini ko‘radi. Login bo‘sh bo‘lsa — kirish yo‘q.": "Логин у ученика и родителя ОДИНАКОВЫЙ. Ученик входит с этим логином и своим паролем и видит свои результаты, оценки, посещаемость, расписание и платежи. Если логин пустой — вход невозможен.",
+"Matn yoki rasm/video kiriting": "Введите текст или добавьте фото/видео",
+"Matn yoki rasm/video qolishi kerak": "Должен остаться текст или фото/видео",
+"Mening sinfim": "Мой класс",
+"Olib tashlash": "Убрать",
+"Ota-ona logini": "Логин родителя",
+"Ota-ona paroli": "Пароль родителя",
+"Ota-ona paroli kamida 4 belgidan iborat bo‘lsin": "Пароль родителя должен содержать не менее 4 символов",
+"Ota-ona uchun parol kiriting": "Введите пароль для родителя",
+"Ota-ona yuqoridagi login va shu parol bilan kiradi (parol o‘quvchinikidan boshqa bo‘lsin). U farzandining natijalarini ko‘radi va administrator bilan alohida chatda yozishadi.": "Родитель входит с указанным выше логином и этим паролем (пароль должен отличаться от пароля ученика). Он видит результаты своего ребёнка и переписывается с администратором в отдельном чате.",
+"Ota-ona ·": "Родитель ·",
+"Ota-onalar chati": "Чат родителей",
+"Ota-onalar va administrator uchun bitta umumiy chat": "Один общий чат для родителей и администратора",
+"Ota-onalar vaqtincha yoza olmaydi. Xabarlarni o‘qiy oladilar, siz esa yozishda davom etasiz.": "Родители временно не могут писать. Они могут читать сообщения, а вы можете продолжать писать.",
+"Ota-onalar yana yoza oladi.": "Родители снова могут писать.",
+"Ota-onalar yoza oladi": "Родители могут писать",
+"Oxirgi 30 kun": "Последние 30 дней",
+"O‘qituvchilar o‘z login va paroli bilan kirib natija kiritgach, shu yerda ko‘rinadi.": "Появится здесь, когда учителя войдут со своим логином и паролем и введут результаты.",
+"O‘quvchi paroli": "Пароль ученика",
+"O‘quvchi qo‘shib, uni sinfga biriktiring.": "Добавьте ученика и закрепите его за классом.",
+"O‘quvchi uchun parol kiriting": "Введите пароль для ученика",
+"O‘quvchi va ota-ona parollari har xil bo‘lsin": "Пароли ученика и родителя должны отличаться",
+"Rasm avtomatik kichraytiriladi. Video — MP4, MOV yoki WEBM, 40 MB gacha. Bitta yangilikka 10 tagacha fayl.": "Фото автоматически уменьшается. Видео — MP4, MOV или WEBM, до 40 МБ. До 10 файлов на одну новость.",
+"Rasm va videolari bilan birga o‘chiriladi.": "Будет удалено вместе с фото и видео.",
+"Rasm yoki videoni bossangiz olib tashlanadi (qayta bossangiz bekor bo‘ladi).": "Нажмите на фото или видео, чтобы убрать его (повторное нажатие отменяет).",
+"Main": "Основной",
+"Speaking": "Устный",
+"Haupt": "Основной",
+"Sprechen": "Устный",
+"Sa": "Сб",
+"Shanba · Main — umumiy savol soni": "Суббота · Основной — общее число вопросов",
+"Shanba · Speaking — maksimal ball": "Суббота · Устный — максимальный балл",
+"Samstag · Haupt — Gesamtzahl der Fragen": "Суббота · Основной — общее число вопросов",
+"Samstag · Sprechen — Höchstpunktzahl": "Суббота · Устный — максимальный балл",
+"Umumiy foiz = Main va Speaking foizlarining o‘rtachasi (masalan, 70% va 80% → 75%).": "Общий процент = среднее процентов «Основной» и «Устный» (например, 70% и 80% → 75%).",
+"Gesamtprozent = Durchschnitt aus Haupt und Sprechen (z. B. 70 % und 80 % → 75 %).": "Общий процент = среднее процентов «Основной» и «Устный» (например, 70% и 80% → 75%).",
+"Sarlavha (ixtiyoriy)": "Заголовок (необязательно)",
+"Sarlavha": "Заголовок",
+"Matn": "Текст",
+"Siz hali kurator emassiz": "Вы ещё не куратор",
+"Tarmoq xatosi": "Ошибка сети",
+"Umumiy chat": "Общий чат",
+"Xatolik bor faylni olib tashlang": "Уберите файл с ошибкой",
+"Yangilik e‘lon qilindi": "Новость опубликована",
+"Yangilik matnini yozing…": "Напишите текст новости…",
+"Yangilikni o‘chirish": "Удалить новость",
+"Yozish to‘xtatildi": "Запись приостановлена",
+"Yozish to‘xtatilgan": "Запись приостановлена",
+"Yozish yoqildi": "Запись включена",
+"Yozishni to‘xtatish": "Приостановить запись",
+"Yozishni yoqish": "Включить запись",
+"To‘xtatish": "Приостановить",
+"Yoqish": "Включить",
+"Menyu": "Меню",
+"O‘rt.": "Ср.",
+"so‘m": "сум",
+"Ochiq soat": "Открытый час",
+"ochiq soat": "Открытый час",
+"Ped yuklama": "Педагогическая нагрузка",
+"ped yuklama": "Педагогическая нагрузка",
+"Telefon": "Телефон",
+"Profil": "Профиль"
+};
+const DE={
+"Administrator sizni sinf kuratori etib tayinlagach, sinfingiz shu yerda paydo bo‘ladi.": "Sobald die Verwaltung Sie als Klassenleiter/in einsetzt, erscheint Ihre Klasse hier.",
+"Avval kirish loginini kiriting": "Geben Sie zuerst den Anmeldenamen ein",
+"Avval “O‘qituvchilar” bo‘limida o‘qituvchi uchun login va parol yarating.": "Erstellen Sie zuerst im Bereich „Lehrer“ Anmeldename und Passwort für den Lehrer.",
+"Bitta yangilikka 10 tagacha fayl": "Bis zu 10 Dateien pro Neuigkeit",
+"Bu brauzerda oldin saqlangan ma’lumotlar topildi (sinflar, o‘quvchilar, natijalar). Ularni serverga ko‘chiraymi? O‘qituvchilarning parolini keyin qayta o‘rnatishingiz kerak bo‘ladi.": "In diesem Browser wurden zuvor gespeicherte Daten gefunden (Klassen, Schüler, Ergebnisse). Auf den Server übertragen? Die Passwörter der Lehrer müssen danach neu gesetzt werden.",
+"Bu fan uchun o‘qituvchi biriktirilmagan": "Diesem Fach ist kein Lehrer zugewiesen",
+"Bu formatga ruxsat yo‘q": "Dieses Format ist nicht erlaubt",
+"E‘lon qilingan yangilik ota-onalar va o‘quvchilar panelidagi qo‘ng‘iroqchada ko‘rinadi": "Die veröffentlichte Neuigkeit erscheint bei Eltern und Schülern in der Glocke",
+"E‘lon qilish": "Veröffentlichen",
+"Hamma ota-onalar va administrator": "Alle Eltern und die Verwaltung",
+"Ingliz va Nemis tili natijalari “Haftalik natijalar” yoki “Baho” sahifasida (Main + Speaking) kiritiladi": "Ergebnisse in Englisch und Deutsch werden unter „Wochenergebnisse“ oder „Note“ erfasst (Haupt + Sprechen)",
+"Kurator (sinf rahbari)": "Klassenleiter/in (Kurator)",
+"Login o‘quvchi va ota-ona uchun BIR XIL. O‘quvchi shu login va o‘z paroli bilan kirib, natijalari, baholari, davomati, dars jadvali va to‘lovlarini ko‘radi. Login bo‘sh bo‘lsa — kirish yo‘q.": "Der Benutzername ist für Schüler und Eltern GLEICH. Der Schüler meldet sich mit diesem Namen und seinem Passwort an und sieht Ergebnisse, Noten, Anwesenheit, Stundenplan und Zahlungen. Ist der Benutzername leer, gibt es keinen Zugang.",
+"Matn yoki rasm/video kiriting": "Text oder Bild/Video eingeben",
+"Matn yoki rasm/video qolishi kerak": "Text oder Bild/Video muss erhalten bleiben",
+"Mening sinfim": "Meine Klasse",
+"Olib tashlash": "Entfernen",
+"Ota-ona logini": "Benutzername der Eltern",
+"Ota-ona paroli": "Passwort der Eltern",
+"Ota-ona paroli kamida 4 belgidan iborat bo‘lsin": "Das Passwort der Eltern muss mindestens 4 Zeichen haben",
+"Ota-ona uchun parol kiriting": "Passwort für die Eltern eingeben",
+"Ota-ona yuqoridagi login va shu parol bilan kiradi (parol o‘quvchinikidan boshqa bo‘lsin). U farzandining natijalarini ko‘radi va administrator bilan alohida chatda yozishadi.": "Die Eltern melden sich mit dem obigen Benutzernamen und diesem Passwort an (es muss sich vom Passwort des Schülers unterscheiden). Sie sehen die Ergebnisse ihres Kindes und schreiben mit der Verwaltung in einem eigenen Chat.",
+"Ota-ona ·": "Elternteil ·",
+"Ota-onalar chati": "Elternchat",
+"Ota-onalar va administrator uchun bitta umumiy chat": "Ein gemeinsamer Chat für Eltern und Verwaltung",
+"Ota-onalar vaqtincha yoza olmaydi. Xabarlarni o‘qiy oladilar, siz esa yozishda davom etasiz.": "Eltern können vorübergehend nicht schreiben. Sie können Nachrichten lesen, Sie selbst schreiben weiter.",
+"Ota-onalar yana yoza oladi.": "Eltern können wieder schreiben.",
+"Ota-onalar yoza oladi": "Eltern können schreiben",
+"Oxirgi 30 kun": "Letzte 30 Tage",
+"O‘qituvchilar o‘z login va paroli bilan kirib natija kiritgach, shu yerda ko‘rinadi.": "Erscheint hier, sobald Lehrer sich mit ihren Zugangsdaten anmelden und Ergebnisse eingeben.",
+"O‘quvchi paroli": "Passwort des Schülers",
+"O‘quvchi qo‘shib, uni sinfga biriktiring.": "Fügen Sie einen Schüler hinzu und weisen Sie ihn einer Klasse zu.",
+"O‘quvchi uchun parol kiriting": "Passwort für den Schüler eingeben",
+"O‘quvchi va ota-ona parollari har xil bo‘lsin": "Die Passwörter von Schüler und Eltern müssen verschieden sein",
+"Rasm avtomatik kichraytiriladi. Video — MP4, MOV yoki WEBM, 40 MB gacha. Bitta yangilikka 10 tagacha fayl.": "Bilder werden automatisch verkleinert. Video — MP4, MOV oder WEBM, bis 40 MB. Bis zu 10 Dateien pro Neuigkeit.",
+"Rasm va videolari bilan birga o‘chiriladi.": "Wird zusammen mit Bildern und Videos gelöscht.",
+"Rasm yoki videoni bossangiz olib tashlanadi (qayta bossangiz bekor bo‘ladi).": "Tippen Sie auf ein Bild oder Video, um es zu entfernen (erneutes Tippen macht es rückgängig).",
+"Main": "Haupt",
+"Speaking": "Sprechen",
+"Shanba · Main — umumiy savol soni": "Samstag · Haupt — Gesamtzahl der Fragen",
+"Shanba · Speaking — maksimal ball": "Samstag · Sprechen — Höchstpunktzahl",
+"Umumiy foiz = Main va Speaking foizlarining o‘rtachasi (masalan, 70% va 80% → 75%).": "Gesamtprozent = Durchschnitt aus Haupt und Sprechen (z. B. 70 % und 80 % → 75 %).",
+"Sarlavha (ixtiyoriy)": "Titel (optional)",
+"Sarlavha": "Titel",
+"Matn": "Text",
+"Siz hali kurator emassiz": "Sie sind noch nicht Klassenleiter/in",
+"Tarmoq xatosi": "Netzwerkfehler",
+"Umumiy chat": "Allgemeiner Chat",
+"Xatolik bor faylni olib tashlang": "Entfernen Sie die fehlerhafte Datei",
+"Yangilik e‘lon qilindi": "Neuigkeit veröffentlicht",
+"Yangilik matnini yozing…": "Text der Neuigkeit schreiben…",
+"Yangilikni o‘chirish": "Neuigkeit löschen",
+"Yozish to‘xtatildi": "Schreiben pausiert",
+"Yozish to‘xtatilgan": "Schreiben pausiert",
+"Yozish yoqildi": "Schreiben aktiviert",
+"Yozishni to‘xtatish": "Schreiben pausieren",
+"Yozishni yoqish": "Schreiben aktivieren",
+"To‘xtatish": "Pausieren",
+"Yoqish": "Aktivieren",
+"Menyu": "Menü",
+"O‘rt.": "Ø",
+"so‘m": "UZS",
+"Kim": "Wer",
+"Kech": "Spät",
+"Ochiq soat": "Offene Stunde",
+"ochiq soat": "Offene Stunde",
+"Ped yuklama": "Pädagogische Auslastung",
+"ped yuklama": "Pädagogische Auslastung",
+"Telefon": "Telefon",
+"Profil": "Profil"
+};
+__trMerge('ru',RU);__trMerge('de',DE);
+__trMerge('ru',{'Fayllar xotirasi:':'Память файлов:','Rasm / video qo‘shish':'Добавить фото / видео','— Yo‘q —':'— Нет —'});
+__trMerge('de',{'Fayllar xotirasi:':'Dateispeicher:','Rasm / video qo‘shish':'Bild / Video hinzufügen','— Yo‘q —':'— Keiner —'});
+
+const DAYS='Dushanba|Seshanba|Chorshanba|Payshanba|Juma|Shanba|Yakshanba';
+__trPat(new RegExp('^(.+) — ('+DAYS+'), (\\d+)-dars \\((.+)\\)$'),
+  (m,g,d,n,t)=>g+' — '+(DS_I18N.find(d)||d)+', '+n+'-й урок ('+t+')',
+  (m,g,d,n,t)=>g+' — '+(DS_I18N.find(d)||d)+', '+n+'. Stunde ('+t+')');
+__trPat(/^Video 40 MB dan oshmasin \((.+)\)$/,'Видео не должно превышать 40 МБ ($1)','Video darf 40 MB nicht überschreiten ($1)');
+__trPat(/^(\d+) ta fayl$/,'Файлов: $1','Dateien: $1');
+__trPat(/^Siz (.+) sinfining kuratorisiz\. Bu yerda faqat ko‘rish mumkin\.$/,'Вы куратор класса $1. Здесь доступен только просмотр.','Sie sind Klassenleiter/in der Klasse $1. Hier ist nur Ansicht möglich.');
+__trMerge('ru',{'Baho — fanlar bo‘yicha o‘rtacha. Keldi / Kech / Yo‘q — darslar soni (Yo‘q = sababsiz va dars qoldirgan). Hafta — haftalik natijalar o‘rtacha foizi.':'Оценка — средняя по предметам. Пришёл / Опоздал / Нет — количество уроков (Нет = без уважительной причины и пропуск урока). Неделя — средний процент недельных результатов.'});
+__trMerge('de',{'Baho — fanlar bo‘yicha o‘rtacha. Keldi / Kech / Yo‘q — darslar soni (Yo‘q = sababsiz va dars qoldirgan). Hafta — haftalik natijalar o‘rtacha foizi.':'Note — Durchschnitt nach Fächern. Anwesend / Verspätet / Fehlt — Anzahl der Stunden (Fehlt = unentschuldigt und Stunde versäumt). Woche — durchschnittlicher Prozentsatz der Wochenergebnisse.'});
+})();
 </script>
 </body>
 </html>
