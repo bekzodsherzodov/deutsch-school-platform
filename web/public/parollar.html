@@ -52,8 +52,12 @@
 
   <div class="c" id="s3" hidden>
     <div id="done"></div>
-    <button id="b3" class="s">Parollar ro‘yxatini yuklab olish (CSV)</button>
-    <div class="m" style="margin-top:8px">Ro‘yxat yuklash boshlanganda avtomatik saqlandi. Qayta kerak bo‘lsa shu tugmani bosing. Parollar serverda xeshlanadi, keyin ko‘rib bo‘lmaydi.</div>
+    <div class="m" style="margin-top:8px"><b>Sahifani yopmang va yangilamang!</b> Parollar faqat shu yerda ko‘rinadi. Avval ro‘yxatni saqlab oling:</div>
+    <button id="b4">Nusxalash (Zametkaga qo‘yish uchun)</button>
+    <button id="b5" class="s">Ulashish / faylga saqlash</button>
+    <button id="b3" class="s">CSV yuklab olish</button>
+    <div id="msg" class="m" style="margin-top:8px"></div>
+    <div style="overflow:auto;max-height:55vh;margin-top:10px"><table id="all"></table></div>
   </div>
 
   <div class="c" id="lg" hidden><div id="log"></div></div>
@@ -126,7 +130,7 @@ $('b1').onclick = async () => {
 };
 
 $('b2').onclick = async () => {
-  saveCsv(); // parollar yo‘qolmasligi uchun yuklashdan oldin ro‘yxatni saqlab olamiz
+  try { saveCsv(); } catch (e) {} // ba’zi brauzerlar bloklaydi, shuning uchun ro‘yxat ekranda ham chiqadi
   $('b2').disabled = true; $('b1').disabled = true;
   try {
     const tl = new Map(PLAN.T.map(c => [c.id, c.login])), sl = new Map(PLAN.S.map(c => [c.id, c.login]));
@@ -145,19 +149,48 @@ $('b2').onclick = async () => {
       await api('POST', '/api/credentials', { parentOf: c.id, login: c.login, password: c.parentPassword }); tick();
     }
     $('done').innerHTML = `<b class="ok">Tayyor!</b> ${PLAN.T.length} o‘qituvchi, ${PLAN.S.length} o‘quvchi va ${PLAN.S.length} ota-ona hisobi yaratildi.`;
-    $('s3').hidden = false; $('s2').hidden = true;
+    showResult(); $('s3').hidden = false; $('s2').hidden = true; $('s3').scrollIntoView();
   } catch (e) { log('XATO: ' + e.message + ' — sahifani yangilab, qayta urinib ko‘ring (bajarilganlari saqlanadi).', 'er'); $('b2').disabled = false; }
   $('b1').disabled = false;
 };
 
 function saveCsv() {
-  const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const rows = [['tur', 'sinf', 'ism', 'login', 'parol']];
-  for (const c of PLAN.T) rows.push(['o‘qituvchi', '', c.name, c.login, c.password]);
-  for (const c of PLAN.S) { rows.push(['o‘quvchi', c.group, c.name, c.login, c.password]); rows.push(['ota-ona', c.group, c.name + ' (ota-onasi)', c.login, c.parentPassword]); }
-  const blob = new Blob(['\ufeff' + rows.map(r => r.map(esc).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob([asCsv()], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'parollar.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
+
+function allRows() {
+  const rows = [];
+  for (const c of PLAN.T) rows.push(['o‘qituvchi', '', c.name, c.login, c.password]);
+  for (const c of PLAN.S) { rows.push(['o‘quvchi', c.group, c.name, c.login, c.password]); rows.push(['ota-ona', c.group, c.name + ' (ota-onasi)', c.login, c.parentPassword]); }
+  return rows;
+}
+function showResult() {
+  const e = v => String(v).replace(/</g, '&lt;');
+  $('all').innerHTML = '<tr><th>Kim</th><th>Ism</th><th>Login</th><th>Parol</th></tr>' +
+    allRows().map(r => `<tr><td>${e(r[0])}${r[1] ? '<br><span class="m">' + e(r[1]) + '</span>' : ''}</td><td>${e(r[2])}</td><td>${e(r[3])}</td><td><b>${e(r[4])}</b></td></tr>`).join('');
+}
+const asText = () => allRows().map(r => [r[1] ? r[0] + ' ' + r[1] : r[0], r[2], r[3], r[4]].join('\t')).join('\n');
+const asCsv = () => {
+  const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+  return '\ufeff' + [['tur', 'sinf', 'ism', 'login', 'parol'], ...allRows()].map(r => r.map(esc).join(',')).join('\r\n');
+};
+$('b4').onclick = async () => {
+  const t = asText();
+  try { await navigator.clipboard.writeText(t); $('msg').innerHTML = '<span class="ok">Nusxalandi.</span> Zametka yoki Telegram "Saqlangan xabarlar"ga qo‘ying.'; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); $('msg').innerHTML = ok ? '<span class="ok">Nusxalandi.</span> Zametkaga qo‘ying.' : '<span class="er">Nusxalab bo‘lmadi.</span> Pastdagi jadvalni belgilab nusxalang.';
+  }
+};
+$('b5').onclick = async () => {
+  try {
+    const f = new File([asCsv()], 'parollar.csv', { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Parollar' }); return; }
+    await navigator.share({ title: 'Parollar', text: asText() });
+  } catch (e) { if (e && e.name !== 'AbortError') $('msg').innerHTML = '<span class="er">Ulashib bo‘lmadi.</span> "Nusxalash" tugmasini bosing.'; }
+};
 $('b3').onclick = saveCsv;
 </script>
 </body>
