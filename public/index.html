@@ -2930,6 +2930,21 @@ table.gm-tab td::before{content:none!important;display:none!important}
  .modal.gsm{max-height:min(calc(100dvh - 20px),80vh)!important}
 }
 .gm-c{height:44px!important}
+
+/* ---------- Kurator paneli ---------- */
+.kur-per{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.kur-w{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.kur-tab{display:table;width:max-content;min-width:100%;border-collapse:collapse;font-size:13.5px}
+.kur-tab thead{display:table-header-group}
+.kur-tab tbody{display:table-row-group}
+.kur-tab tr{display:table-row}
+.kur-tab th,.kur-tab td{display:table-cell}
+.kur-tab th,.kur-tab td{padding:7px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.kur-tab th:nth-child(2),.kur-tab td:nth-child(2){text-align:left;white-space:normal;min-width:150px}
+.kur-tab thead th{font-weight:600;color:var(--mute);font-size:12px}
+.kur-tab .kur-d{display:block;font-size:11.5px;color:var(--mute)}
+.kur-bad{color:#b3261e;font-weight:600}
+.kur-note{font-size:12.5px;color:var(--mute);margin-top:8px}
 </style>
 
 <style id="desktop-comfort">
@@ -5183,11 +5198,11 @@ const NAV=[
 ];
 
 const TNAV=[
-  {g:'O‘qituvchilar uchun',items:[['tmy','Mening sinflarim','teacher'],['chat','Chat','chat']]},
+  {g:'O‘qituvchilar uchun',items:[['tmy','Mening sinflarim','teacher'],['kur','Mening sinfim','users'],['chat','Chat','chat']]},
   {g:'Natijalar',items:[['weekly','Haftalik natijalar','clipboard'],['grades','Baho','clipboard'],['ranking','Reyting','trophy']]},
   {g:'Ta’lim',items:[['attendance','Davomat','calendar'],['schedule','Dars jadvali','calendar']]}
 ];
-const TPAGES=['tmy','chat','weekly','grades','ranking','attendance','schedule'];
+const TPAGES=['tmy','kur','chat','weekly','grades','ranking','attendance','schedule'];
 
 const TITLES=Object.fromEntries(
   NAV.concat(TNAV).flatMap(g=>g.items).map(([k,l])=>[k,l])
@@ -5197,7 +5212,7 @@ const TITLES=Object.fromEntries(
 function buildNav(){
   $('#nav').innerHTML=(isTeacher()?TNAV:NAV).map(g=>
       `<div class="nav-g">${g.g}</div>`+
-      g.items.map(([k,l,i])=>
+      g.items.filter(([k])=>k!=='kur'||curGroups().length).map(([k,l,i])=>
         `<button class="nav-i" data-act="go" data-page="${k}">
           ${ic(i)}
           <span>${l}</span>${k==='chat'?'<b class="chat-bd" hidden></b>':k==='pchat'?'<b class="pc-bd" hidden></b>':''}
@@ -6171,6 +6186,7 @@ views.groups=()=>{
                   ${esc(g.name)}
                 </h3>
                 ${g.track&&TRACKS[g.track]?`<span class="tag sm">${TRACKS[g.track].label}</span> `:''}
+                ${g.curatorId&&tea(g.curatorId)?`<span class="tag sm">Kurator: ${esc(tea(g.curatorId).name)}</span> `:''}
                 ${
                   subjIds.length
                   ?
@@ -6612,6 +6628,13 @@ function groupForm(g){
                 <option value="" ${!x.track?'selected':''}>${g?'Tanlanmagan (barcha fanlar)':'— Tanlang —'}</option>
                 <option value="exact" ${x.track==='exact'?'selected':''}>Aniq fanlar</option>
                 <option value="natural" ${x.track==='natural'?'selected':''}>Tabiiy fanlar</option>
+              </select>
+            </div>
+            <div class="f full">
+              <label for="gf-c">Kurator (sinf rahbari)</label>
+              <select id="gf-c" name="curatorId">
+                <option value="">— Yo‘q —</option>
+                ${(S.d.teachers||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(t=>`<option value="${t.id}" ${x.curatorId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
               </select>
             </div>
             <div class="f full">
@@ -10040,6 +10063,7 @@ group:(fd,f)=>{
 
         const id=f.dataset.id;
     const track=fd.get('track')||'';
+    const curatorId=fd.get('curatorId')||'';
     if(!id&&!track)
       return void(
         f.querySelector('.form-error').textContent=
@@ -10048,6 +10072,7 @@ group:(fd,f)=>{
     if(id){
       const g=grp(id);
       g.name=name;
+      if(curatorId)g.curatorId=curatorId;else delete g.curatorId;
       if(!track){
         delete g.track;
         delete g.subjectIds;
@@ -10060,7 +10085,8 @@ group:(fd,f)=>{
         id:uid(),
         name,
         track,
-        subjectIds:ensureTrackSubjects(track)
+        subjectIds:ensureTrackSubjects(track),
+        ...(curatorId?{curatorId}:{})
       });
     }
 
@@ -11994,7 +12020,7 @@ function download(
 
 const TEACHER_ACTS=new Set([
   'go','close-modal','toggle-side','menu','logout',
-  'sched-tab','w-mode','rank-mode','t-grade',
+  'sched-tab','w-mode','rank-mode','t-grade','kur-p',
   'att-cell-set','att-day-step','att-day-today','att-all-ok','att-row-ok','gr-sub','gr-wk','gr-open','gr-set','gr-stu','gr-stu-m','gr-stu-s','gr-stu-print'
 ]);
 
@@ -12035,6 +12061,102 @@ function teacherNoClasses(title){
       </p>
     </div>`;
 }
+
+/* ---------- Kurator (sinf rahbari): o‘z sinfini ko‘rish — faqat o‘qish ---------- */
+const curGroups=()=>isTeacher()&&S.d?(S.d.groups||[]).filter(g=>g.curatorId&&g.curatorId===S.teacherId):[];
+function curStats(g,from){
+  const studs=studentsOf(g.id);
+  const gr={},at={},wk={};
+  studs.forEach(s=>{gr[s.id]={};at[s.id]={ok:0,k:0,abs:0,days:new Set()};wk[s.id]={c:0,t:0}});
+  const subs=baseSubs(g).slice();
+  Object.entries(S.d.grades||{}).forEach(([key,v])=>{
+    const [gid,sb,date]=key.split('|');
+    if(gid!==g.id||(from&&date<from))return;
+    if(!subs.includes(sb))subs.push(sb);
+    Object.entries(v||{}).forEach(([sid,val])=>{
+      const n=Number(val);
+      if(!gr[sid]||!(n>0))return;
+      (gr[sid][sb]=gr[sid][sb]||[]).push(n);
+    });
+  });
+  Object.entries(S.d.attendance||{}).forEach(([key,v])=>{
+    const [gid,date]=key.split('|');
+    if(gid!==g.id||(from&&date<from))return;
+    Object.entries(v||{}).forEach(([sid,code])=>{
+      const a=at[sid];if(!a)return;
+      if(code==='ok')a.ok++;
+      else if(code==='k')a.k++;
+      else if(code==='s'||code==='dq'){a.abs++;a.days.add(date)}
+    });
+  });
+  let wkFrom='';
+  if(from){const q=parseD(from);q.setDate(q.getDate()-6);wkFrom=iso(q)}
+  Object.entries(S.d.weekly||{}).forEach(([key,v])=>{
+    const [gid,,week]=key.split('|');
+    if(gid!==g.id||(wkFrom&&week<wkFrom))return;
+    Object.entries(v||{}).forEach(([sid,r])=>{
+      const w=wk[sid];if(!w||!r||!(Number(r.total)>0))return;
+      w.t+=Number(r.total);w.c+=Number(r.correct)||0;
+    });
+  });
+  return {studs,gr,at,wk,subs};
+}
+function curatorPanel(g){
+  const per=S.ui.kurP||'30';
+  let from='';
+  if(per==='30'){const q=new Date();q.setDate(q.getDate()-30);from=iso(q)}
+  const {studs,gr,at,wk,subs}=curStats(g,from);
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const fmt=n=>n===null?'—':(Math.round(n*10)/10).toString().replace('.',',');
+  const bad=n=>n!==null&&n<3?'kur-bad':'';
+  const dm=d=>d.slice(8,10)+'.'+d.slice(5,7);
+  const rows=studs
+    .slice()
+    .sort((a,b)=>fullName(a).localeCompare(fullName(b)))
+    .map((s,i)=>{
+      const all=[].concat(...Object.values(gr[s.id]));
+      const a=at[s.id],w=wk[s.id];
+      const o=avg(all);
+      const days=[...a.days].sort().map(dm).join(', ');
+      const wp=w.t?Math.round(w.c/w.t*100):null;
+      return `<tr>
+        <td>${i+1}</td>
+        <td>${esc(fullName(s))}${days?`<span class="kur-d">Qoldirgan: ${days}</span>`:''}</td>
+        ${subs.map(sb=>{const m=avg(gr[s.id][sb]||[]);return `<td class="${bad(m)}">${fmt(m)}</td>`}).join('')}
+        <td><b class="${bad(o)}">${fmt(o)}</b></td>
+        <td>${a.ok}</td><td>${a.k}</td><td class="${a.abs?'kur-bad':''}">${a.abs}</td>
+        <td>${wp===null?'—':wp+'%'}</td>
+      </tr>`;
+    }).join('');
+  return `
+    <div class="panel">
+      <div class="panel-h">
+        <h2>${esc(g.name)} — kurator sinfingiz</h2>
+        <span>${studs.length} ta o‘quvchi</span>
+      </div>
+      <div class="panel-b">
+        <div class="kur-per">
+          <button class="btn sm ${per==='30'?'primary':''}" data-act="kur-p" data-p="30">Oxirgi 30 kun</button>
+          <button class="btn sm ${per==='all'?'primary':''}" data-act="kur-p" data-p="all">Hammasi</button>
+        </div>
+        ${studs.length?`<div class="kur-w"><table class="kur-tab">
+          <thead><tr><th>№</th><th>O‘quvchi</th>${subs.map(sb=>`<th>${esc(subShort(sb))}</th>`).join('')}<th>O‘rt.</th><th>Keldi</th><th>Kech</th><th>Yo‘q</th><th>Hafta</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>
+          <p class="kur-note">Baho — fanlar bo‘yicha o‘rtacha. Keldi / Kech / Yo‘q — darslar soni (Yo‘q = sababsiz va dars qoldirgan). Hafta — haftalik natijalar o‘rtacha foizi.</p>`
+        :'<p class="mute">Bu sinfda o‘quvchi yo‘q.</p>'}
+      </div>
+    </div>`;
+}
+views.kur=()=>{
+  const t=curTeacher();
+  if(!t)return '';
+  const gs=curGroups();
+  const top=head('Mening sinfim',gs.length?`Siz ${gs.map(g=>g.name).join(', ')} sinfining kuratorisiz. Bu yerda faqat ko‘rish mumkin.`:'');
+  if(!gs.length)
+    return top+`<div class="panel empty"><h3>Siz hali kurator emassiz</h3><p>Administrator sizni sinf kuratori etib tayinlagach, sinfingiz shu yerda paydo bo‘ladi.</p></div>`;
+  return top+gs.map(curatorPanel).join('');
+};
+acts['kur-p']=dd=>{S.ui.kurP=dd.p==='all'?'all':'30';render()};
 
 /* ---------- O‘qituvchi: Mening sinflarim ---------- */
 views.tmy=()=>{
