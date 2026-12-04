@@ -509,6 +509,19 @@ function applyOps(data, ops, sess) {
   }
 }
 
+/** Bir o'qituvchi bir kun va bir soatda 2+ sinfda turgan joylar ("teacher|day|period" kalitlari) */
+function timetableClashes(data) {
+  const seen = new Map();
+  const bad = new Set();
+  for (const x of Array.isArray(data.timetable) ? data.timetable : []) {
+    if (!x || !x.teacherId || !x.subjectId) continue;
+    const k = x.teacherId + '|' + x.day + '|' + x.periodId;
+    if (seen.has(k) && seen.get(k) !== x.groupId) bad.add(k);
+    else seen.set(k, x.groupId);
+  }
+  return bad;
+}
+
 function httpErr(code, msg) {
   return Object.assign(new Error(msg), { code });
 }
@@ -1169,6 +1182,11 @@ async function api(req, res, url) {
     const result = await serial(async () => {
       const draft = clone(DOC.data);
       applyOps(draft, b.ops, sess);
+      if (b.ops.some(o => o.p[0] === 'timetable')) {
+        const before = timetableClashes(DOC.data);
+        const added = [...timetableClashes(draft)].filter(k => !before.has(k));
+        if (added.length) throw httpErr(409, 'O‘qituvchi bir vaqtda ikki sinfda dars bera olmaydi');
+      }
       const prevDoc = DOC.data;
       const prevCreds = clone(CREDS);
       DOC.data = draft;
